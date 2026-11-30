@@ -45,16 +45,19 @@ echo "== Argo CD: done (log in again, also argocd login on the hub)"
 # Grafana: the Secret first. Base64 in the patch, so any character in the password is safe in the JSON.
 k -n monitoring patch secret grafana-admin --type merge -p "{\"data\":{\"admin-password\":\"$(b64 "$pw")\"}}"
 
-# CreatedOnce should leave the edited Secret alone; check rather than assume, BEFORE the restart,
-# so Grafana never starts with a password that ESO then replaces under it.
+# ESO owns this Secret (creationPolicy: Owner): it treats the edit as drift and rewrites it, CreatedOnce or
+# not, and with no GeneratorState kept it generates a NEW password (seen on prod, 2026-11-30). Either way,
+# restart Grafana after ESO had its say, so the running Grafana always matches what the Secret holds now.
 sleep 10
 now=$(k -n monitoring get secret grafana-admin -o jsonpath='{.data.admin-password}' | base64 -d)
-if [ "$now" != "$pw" ]; then
-  echo "✗ Grafana: ESO put the generated password back; Grafana keeps that one. Run without --set to see it." >&2
-  exit 1
-fi
 
-# Then a new pod (not rollout restart: that edits the pod template, and Argo CD's selfHeal would revert it).
+# A new pod (not rollout restart: that edits the pod template, and Argo CD's selfHeal would revert it).
 k -n monitoring delete pod -l app.kubernetes.io/name=grafana --wait=false
 k -n monitoring rollout status deploy/kube-prometheus-stack-grafana --timeout=180s
-echo "== Grafana: done"
+if [ "$now" = "$pw" ]; then
+  echo "== Grafana: done"
+else
+  echo "✗ Grafana: ESO replaced your password with a newly generated one (Grafana now uses that):"
+  echo "  Grafana  admin / $now"
+  exit 1
+fi

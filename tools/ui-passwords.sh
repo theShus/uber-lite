@@ -30,10 +30,10 @@ if [ "$MODE" != "--set" ]; then
   exit 0
 fi
 
-read -rsp "New password for both (min 12 chars): " pw; echo
+read -rsp "New password for both: " pw; echo
 read -rsp "Again: " pw2; echo
 [ "$pw" = "$pw2" ] || { echo "passwords differ" >&2; exit 1; }
-[ ${#pw} -ge 12 ] || { echo "too short" >&2; exit 1; }
+[ -n "$pw" ] || { echo "empty password" >&2; exit 1; }   # Grafana won't start its admin user without one
 
 # Argo CD: the bcrypt hash, and a new mtime so open sessions end. argocd-server watches the Secret: no restart.
 hash=$(argocd account bcrypt --password "$pw")

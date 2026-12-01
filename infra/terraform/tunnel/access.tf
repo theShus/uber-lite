@@ -61,3 +61,18 @@ resource "cloudflare_zero_trust_access_application" "kubeview" {
 
   policies = [{ id = cloudflare_zero_trust_access_policy.argocd_admins.id, precedence = 1 }]
 }
+
+# Kafbat UI has no login of its own: this application is its only door. It shows message contents, so admins only.
+resource "cloudflare_zero_trust_access_application" "kafka_ui" {
+  account_id       = var.cloudflare_account_id
+  name             = "kafka-ui-${var.env}"
+  type             = "self_hosted"
+  domain           = "kafka-ui.${var.domain}"
+  destinations     = [{ type = "public", uri = "kafka-ui.${var.domain}" }]
+  session_duration = "8h"
+
+  allowed_idps              = [var.google_idp_id]
+  auto_redirect_to_identity = true
+
+  policies = [{ id = cloudflare_zero_trust_access_policy.argocd_admins.id, precedence = 1 }]
+}

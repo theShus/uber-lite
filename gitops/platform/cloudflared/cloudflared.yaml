@@ -114,6 +114,15 @@ spec:
       ports:
         - {protocol: TCP, port: 8000}
 
+    # Kafbat UI, through the kafka-ui.<domain> tunnel rule. Service and pod port are both 8080.
+    - to:
+        - namespaceSelector:
+            matchLabels: {kubernetes.io/metadata.name: kafka-ui}
+          podSelector:
+            matchLabels: {app.kubernetes.io/name: kafka-ui}
+      ports:
+        - {protocol: TCP, port: 8080}
+
     # Access token check (18.7): with origin_request.access, cloudflared verifies each request's
     # Cf-Access-Jwt-Assertion against Access's public keys, fetched from
     # https://<team>.cloudflareaccess.com/cdn-cgi/access/certs over the internet (through the NAT).

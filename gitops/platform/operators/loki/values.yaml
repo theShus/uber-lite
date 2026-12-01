@@ -7,7 +7,10 @@ loki:
     replication_factor: 1             # 1 kopija jer imamo 1 monolithic repliku (za 3 replike stavlja se 3)
   schemaConfig:
     configs:
-      - from: "2026-12-01"            # datum od kog važi ova šema; buduće izmene se dodaju kao novi unos, nikad se ne menja postojeći
+      # Datum od kog važi ova šema; buduće izmene se dodaju kao novi unos, nikad se ne menja postojeći.
+      # U prošlosti namerno: na prvom startu Alloy čita stare linije (pod-ovi od pre više dana), a za vreme
+      # pre `from` Loki nema šemu i vraća 500 ("no schema config found"). Pomereno sa 2026-12-01 dok je Loki bio prazan.
+      - from: "2026-11-01"
         store: tsdb
         object_store: s3
         schema: v13                   # v13 + tsdb omogućava structured metadata (trace_id, ride_id, pod)

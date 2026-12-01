@@ -249,3 +249,10 @@ components:
     envs: [prod]
     namespace: kubeview
     path: gitops/platform/kubeview
+
+# Kafbat UI: topics, consumer lag and messages (read-only), at kafka-ui.<domain> through the tunnel (behind Access)
+  kafka-ui:
+    wave: 4
+    envs: [prod]
+    namespace: kafka-ui
+    path: gitops/platform/kafka-ui

@@ -37,6 +37,7 @@ resource "aws_s3_bucket_public_access_block" "this" {
 }
 
 # SSE-S3 is the S3 default since 2023; written out so the intent is visible in review.
+# trivy:ignore:AWS-0132:exp:2027-01-31 -- SSE-S3 (AES256) is enough for lab telemetry; a customer KMS key costs $1/month per key
 resource "aws_s3_bucket_server_side_encryption_configuration" "this" {
   for_each = aws_s3_bucket.this
 

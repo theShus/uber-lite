@@ -106,7 +106,8 @@ alloy:
       }
 
       loki.source.file "pods" {
-        targets    = discovery.relabel.pods.output # we use the filename label that loki.source.file added to make a path glob to the actuall file, aka file path
+        // the relabelled targets: each carries __path__, the glob to its container's log files
+        targets    = discovery.relabel.pods.output
         forward_to = [loki.process.pods.receiver]
         file_match {
           enabled = true          // __path__ is a glob; files are found every 10 s

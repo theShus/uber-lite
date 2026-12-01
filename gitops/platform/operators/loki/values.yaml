@@ -16,7 +16,8 @@ loki:
           period: 24h
   storage:
     type: s3
-    # bucketNames.chunks/ruler come from the root values (cluster.logsBucket, terraform -> argocd bridge): infra\terraform\argocd\main.tf line 139 -> root app -> here
+    # bucketNames.chunks/ruler come from the root values (cluster.logsBucket, terraform -> argocd bridge):
+    # infra/terraform/argocd/main.tf (roots -> cluster.logsBucket) -> root app parameters -> here
     # the name contains the account ID, which never goes into Git
     s3:
       region: eu-central-1

@@ -60,6 +60,18 @@ resource "cloudflare_zero_trust_tunnel_cloudflared_config" "api" {
           }
         }
       },
+      {
+        # Kafbat UI (read-only). No login of its own either: Access and this token check guard it.
+        hostname = "kafka-ui.${var.domain}"
+        service  = "http://kafka-ui.kafka-ui.svc.cluster.local:8080"
+        origin_request = {
+          access = {
+            required  = true
+            team_name = var.cloudflare_team_name
+            aud_tag   = [cloudflare_zero_trust_access_application.kafka_ui.aud]
+          }
+        }
+      },
       { service = "http_status:404" }, # required catch-all, last
     ]
   }
@@ -95,6 +107,15 @@ resource "cloudflare_dns_record" "grafana" {
 resource "cloudflare_dns_record" "kubeview" {
   zone_id = var.cloudflare_zone_id
   name    = "kubeview"
+  type    = "CNAME"
+  content = "${cloudflare_zero_trust_tunnel_cloudflared.api.id}.cfargotunnel.com"
+  ttl     = 1 # "automatic", required for proxied records
+  proxied = true
+}
+
+resource "cloudflare_dns_record" "kafka_ui" {
+  zone_id = var.cloudflare_zone_id
+  name    = "kafka-ui"
   type    = "CNAME"
   content = "${cloudflare_zero_trust_tunnel_cloudflared.api.id}.cfargotunnel.com"
   ttl     = 1 # "automatic", required for proxied records

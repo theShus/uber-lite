@@ -1,0 +1,107 @@
+# Kafbat UI (kafbat/kafka-ui v1.5.1): topics, partitions, consumer groups and their lag, and the messages
+# themselves (headers too: the traceparent header in 19.8). Read-only: no topic or message changes from the UI.
+# Reached at kafka-ui.<domain> through the Cloudflare tunnel, behind Access (it has no login of its own).
+# Plain manifests, like KubeView: one Deployment and its env; the chart adds nothing this needs.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: kafka-ui
+  labels: {app.kubernetes.io/name: kafka-ui, app.kubernetes.io/part-of: uber-lite}
+automountServiceAccountToken: false   # it talks to Kafka only, never to the Kubernetes API
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: kafka-ui
+  labels: {app.kubernetes.io/name: kafka-ui, app.kubernetes.io/part-of: uber-lite}
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app.kubernetes.io/name: kafka-ui}
+  template:
+    metadata:
+      labels: {app.kubernetes.io/name: kafka-ui, app.kubernetes.io/part-of: uber-lite}
+    spec:
+      serviceAccountName: kafka-ui
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 100          # the image's user `kafkaui` (a name: the kubelet needs a number to check non-root)
+        runAsGroup: 101
+        fsGroup: 101
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: kafka-ui
+          image: ghcr.io/kafbat/kafka-ui:v1.5.1
+          ports:
+            - {name: http, containerPort: 8080}
+          env:
+            - {name: KAFKA_CLUSTERS_0_NAME, value: ul-prod}
+            - {name: KAFKA_CLUSTERS_0_BOOTSTRAPSERVERS, value: "kafka-kafka-bootstrap.data:9092"}
+            - {name: KAFKA_CLUSTERS_0_READONLY, value: "true"}   # Access is the only door: nobody deletes a topic from a browser
+            - {name: DYNAMIC_CONFIG_ENABLED, value: "false"}     # no "add a cluster" from the UI: the config is this env
+            - {name: JAVA_OPTS, value: "-XX:MaxRAMPercentage=75"}  # heap follows the memory limit
+          # /actuator/health stays UP while Kafka is down (tested): a broker outage never restarts this pod
+          startupProbe:
+            httpGet: {path: /actuator/health, port: http}
+            periodSeconds: 5
+            failureThreshold: 30          # the JVM takes ~20-40 s to start
+          readinessProbe:
+            httpGet: {path: /actuator/health, port: http}
+            periodSeconds: 10
+          livenessProbe:
+            httpGet: {path: /actuator/health, port: http}
+            periodSeconds: 20
+            failureThreshold: 3
+          resources:
+            requests: {cpu: 20m, memory: 320Mi}
+            limits: {memory: 448Mi}       # ~270Mi measured at idle
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true  # works with /tmp below (tested; the chart turns it off for kafka-ui issue #78)
+            capabilities: {drop: [ALL]}
+          volumeMounts:
+            - {name: tmp, mountPath: /tmp}
+      volumes:
+        - name: tmp
+          emptyDir: {sizeLimit: 64Mi}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: kafka-ui
+  labels: {app.kubernetes.io/name: kafka-ui, app.kubernetes.io/part-of: uber-lite}
+spec:
+  selector: {app.kubernetes.io/name: kafka-ui}
+  ports:
+    - {name: http, port: 8080, targetPort: http}
+---
+# The namespace is default-deny (namespace-defaults): DNS is allowed there, everything else here.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: kafka-ui
+  labels: {app.kubernetes.io/name: kafka-ui, app.kubernetes.io/part-of: uber-lite}
+spec:
+  podSelector:
+    matchLabels: {app.kubernetes.io/name: kafka-ui}
+  policyTypes: [Ingress, Egress]
+  ingress:
+    # only the tunnel connectors: the UI is reached through kafka-ui.<domain>, behind Access
+    - from:
+        - namespaceSelector:
+            matchLabels: {kubernetes.io/metadata.name: cloudflared}
+          podSelector:
+            matchLabels: {app.kubernetes.io/name: cloudflared}
+      ports:
+        - {protocol: TCP, port: 8080}
+  egress:
+    # the bootstrap Service, then every broker it advertises: all are pods with strimzi.io/cluster=kafka.
+    # A podSelector peer also covers the bootstrap Service's ClusterIP (VPC CNI enforces before DNAT, see kubeview.yaml).
+    - to:
+        - namespaceSelector:
+            matchLabels: {kubernetes.io/metadata.name: data}
+          podSelector:
+            matchLabels: {strimzi.io/cluster: kafka}
+      ports:
+        - {protocol: TCP, port: 9092}

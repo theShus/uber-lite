@@ -15,3 +15,11 @@ networkPolicy:
     - {namespace: data, podLabels: {strimzi.io/cluster: kafka}, port: 9092}
 
 team: payments
+
+slos:
+  - name: payments-success
+    objective: 99
+    description: A completed trip is charged
+    sli:
+      errors: {metric: payments_total, matchers: 'result="failed"'}
+      total: {metric: payments_total, matchers: 'result=~"charged|failed"'}

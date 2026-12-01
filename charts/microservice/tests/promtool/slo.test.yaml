@@ -1,0 +1,108 @@
+# promtool test rules slo.test.yaml: the chart's SLO rules (19.5), rendered from values.yaml into
+# slo.rules.yaml by tools/check-rules.sh. One sample a minute; 'a+bxn' is n+1 values from a, adding b each time.
+# The expected annotations are whole sentences, compared exactly: they don't fit 160 columns.
+# yamllint disable rule:line-length
+rule_files:
+  - slo.rules.yaml
+evaluation_interval: 1m
+tests:
+  - interval: 1m
+    input_series:
+      - series: 'http_requests_total{namespace="uber-lite", job="example", team="example", status="202"}'
+        values: '0+540x30'
+      - series: 'http_requests_total{namespace="uber-lite", job="example", team="example", status="500"}'
+        values: '0+60x30'
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: ErrorBudgetBurn
+        exp_alerts:
+          - exp_labels: {severity: critical, namespace: uber-lite, job: example, team: example, slo: availability, long: 1h, short: 5m}
+            exp_annotations:
+              summary: "example is burning its availability error budget 14.4x too fast"
+              description: "Requests answered without a 5xx. Bad events over the last 1h: 10%; the objective is 99.5%. At this rate the 30-day budget lasts about 2 days."
+      - eval_time: 20m
+        alertname: ErrorBudgetBurn
+        exp_alerts:
+          - exp_labels: {severity: critical, namespace: uber-lite, job: example, team: example, slo: availability, long: 1h, short: 5m}
+            exp_annotations:
+              summary: "example is burning its availability error budget 14.4x too fast"
+              description: "Requests answered without a 5xx. Bad events over the last 1h: 10%; the objective is 99.5%. At this rate the 30-day budget lasts about 2 days."
+          - exp_labels: {severity: critical, namespace: uber-lite, job: example, team: example, slo: availability, long: 6h, short: 30m}
+            exp_annotations:
+              summary: "example is burning its availability error budget 6x too fast"
+              description: "Requests answered without a 5xx. Bad events over the last 6h: 10%; the objective is 99.5%. At this rate the 30-day budget lasts about 5 days."
+
+  - interval: 1m
+    input_series:
+      - series: 'http_requests_total{namespace="uber-lite", job="example", team="example", status="202"}'
+        values: '0+600x360 216000+0x9 216600+600x59'
+      - series: 'http_requests_total{namespace="uber-lite", job="example", team="example", status="500"}'
+        values: '0+0x360 600+600x9 6000+0x59'
+    alert_rule_test:
+      - eval_time: 370m
+        alertname: ErrorBudgetBurn
+        exp_alerts:
+          - exp_labels: {severity: critical, namespace: uber-lite, job: example, team: example, slo: availability, long: 1h, short: 5m}
+            exp_annotations:
+              summary: "example is burning its availability error budget 14.4x too fast"
+              description: "Requests answered without a 5xx. Bad events over the last 1h: 16.71%; the objective is 99.5%. At this rate the 30-day budget lasts about 2 days."
+      - eval_time: 385m
+        alertname: ErrorBudgetBurn
+        exp_alerts: []
+    promql_expr_test:
+      - expr: slo:sli_error:ratio_rate1h{slo="availability"} > bool 0.072
+        eval_time: 385m
+        exp_samples:
+          - labels: '{namespace="uber-lite", job="example", team="example", slo="availability"}'
+            value: 1
+
+  - interval: 1m
+    input_series:
+      - series: 'http_requests_total{namespace="uber-lite", job="example", team="example", status="202"}'
+        values: '0+576x40'
+      - series: 'http_requests_total{namespace="uber-lite", job="example", team="example", status="503"}'
+        values: '0+24x40'
+    alert_rule_test:
+      - eval_time: 30m
+        alertname: ErrorBudgetBurn
+        exp_alerts:
+          - exp_labels: {severity: critical, namespace: uber-lite, job: example, team: example, slo: availability, long: 6h, short: 30m}
+            exp_annotations:
+              summary: "example is burning its availability error budget 6x too fast"
+              description: "Requests answered without a 5xx. Bad events over the last 6h: 4%; the objective is 99.5%. At this rate the 30-day budget lasts about 5 days."
+
+  - interval: 1m
+    input_series:
+      - series: 'http_requests_total{namespace="uber-lite", job="example", team="example", status="202"}'
+        values: '0+600x30'
+    promql_expr_test:
+      - expr: slo:sli_error:ratio_rate5m{slo="availability"}
+        eval_time: 10m
+        exp_samples:
+          - labels: 'slo:sli_error:ratio_rate5m{namespace="uber-lite", job="example", team="example", slo="availability"}'
+            value: 0
+    alert_rule_test:
+      - eval_time: 30m
+        alertname: ErrorBudgetBurn
+        exp_alerts: []
+
+  - interval: 1m
+    input_series:
+      - series: 'http_request_duration_seconds_bucket{namespace="uber-lite", job="example", team="example", le="0.5"}'
+        values: '0+480x30'
+      - series: 'http_request_duration_seconds_count{namespace="uber-lite", job="example", team="example"}'
+        values: '0+600x30'
+    promql_expr_test:
+      - expr: slo:sli_error:ratio_rate5m{slo="latency"} > bool 0.199
+        eval_time: 10m
+        exp_samples:
+          - labels: '{namespace="uber-lite", job="example", team="example", slo="latency"}'
+            value: 1
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: ErrorBudgetBurn
+        exp_alerts:
+          - exp_labels: {severity: critical, namespace: uber-lite, job: example, team: example, slo: latency, long: 1h, short: 5m}
+            exp_annotations:
+              summary: "example is burning its latency error budget 14.4x too fast"
+              description: "Requests answered within 0.5 s. Bad events over the last 1h: 20%; the objective is 99%. At this rate the 30-day budget lasts about 2 days."

@@ -149,6 +149,30 @@
       },
       "additionalProperties": false
     },
+    "slos": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["name", "objective", "sli"],
+        "properties": {
+          "name": {"type": "string", "pattern": "^[a-z][a-z0-9-]*$"},
+          "objective": {"type": "number", "minimum": 50, "exclusiveMaximum": 100, "description": "a percentage, such as 99.5 (not 0.995)"},
+          "description": {"type": "string"},
+          "sli": {
+            "type": "object",
+            "required": ["total"],
+            "properties": {
+              "errors": {"$ref": "#/definitions/sloSelector"},
+              "good": {"$ref": "#/definitions/sloSelector"},
+              "total": {"$ref": "#/definitions/sloSelector"}
+            },
+            "oneOf": [{"required": ["errors"]}, {"required": ["good"]}],
+            "additionalProperties": false
+          }
+        },
+        "additionalProperties": false
+      }
+    },
     "team": {"type": "string", "minLength": 1, "pattern": "^[a-z][a-z0-9-]*$"},
     "metrics": {
       "type": "object",
@@ -185,6 +209,15 @@
         "namespace": {"type": "string"},
         "cidr": {"type": "string"},
         "port": {"type": ["integer", "string"]}
+      },
+      "additionalProperties": false
+    },
+    "sloSelector": {
+      "type": "object",
+      "required": ["metric"],
+      "properties": {
+        "metric": {"type": "string", "pattern": "^[a-zA-Z_:][a-zA-Z0-9_:]*$"},
+        "matchers": {"type": "string"}
       },
       "additionalProperties": false
     }

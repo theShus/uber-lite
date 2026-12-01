@@ -111,3 +111,16 @@ metrics:
     namespace: monitoring
     podLabels:
       app.kubernetes.io/name: prometheus
+
+# Service level objectives (19.5). Each one becomes recording rules and two burn-rate alerts in this
+# service's PrometheusRule. The SLI is the share of bad events, from either
+#   errors + total: bad events over all events (5xx responses, failed payments), or
+#   good + total:   1 - good events over all events (requests faster than a histogram bucket).
+# Each selector is a metric plus label matchers; the chart adds job="<service>" to every one.
+slos: []
+# - name: rides-availability        # lowercase; becomes the `slo` label
+#   objective: 99.5                 # percent of events that must be good, over 30 days (not 0.995)
+#   description: POST /rides answers without a 5xx
+#   sli:
+#     errors: {metric: http_requests_total, matchers: 'method="POST", route="/rides", status=~"5.."'}
+#     total:  {metric: http_requests_total, matchers: 'method="POST", route="/rides"'}

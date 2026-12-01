@@ -71,3 +71,33 @@ namespace: {{ required "route.gateway.namespace is required" .Values.route.gatew
 sectionName: {{ . }}
 {{- end }}
 {{- end -}}
+
+
+{{/* One SLO selector, {metric, matchers}, with this service's job label added: metric{job="x", matchers}. */}}
+{{- define "microservice.sloSelector" -}}
+{{ required "every SLO selector needs a metric" .sel.metric }}{job="{{ .job }}"{{ with .sel.matchers }}, {{ . }}{{ end }}}
+{{- end -}}
+
+
+{{/*
+  THIS generates the expression the prometheusrule.yaml template uses; it's long, so it lives here once.
+  An SLO's error ratio over one window, from {sli, job, window} (19.5). Everything is summed by
+     namespace, job and team, so the result keeps the labels Alertmanager routes on:
+     - errors: errors / total,  with "or total * 0" so no errors at all reads 0 instead of no data.
+     - good:   1 - good / total. */}}
+{{- define "microservice.sloErrorRatio" -}}
+{{- $sum := printf "sum by (namespace, job, team) (rate(%%s[%s]))" .window -}}
+{{- $total := printf $sum (include "microservice.sloSelector" (dict "sel" (required "every SLO needs sli.total" .sli.total) "job" .job)) -}}
+{{- if and .sli.errors (not .sli.good) -}}
+({{ printf $sum (include "microservice.sloSelector" (dict "sel" .sli.errors "job" .job)) }}
+  or {{ $total }} * 0)
+/ {{ $total }}
+{{- else if and .sli.good (not .sli.errors) -}}
+1 - (
+  {{ printf $sum (include "microservice.sloSelector" (dict "sel" .sli.good "job" .job)) }}
+/ {{ $total }}
+)
+{{- else -}}
+{{- fail "every SLO needs exactly one of sli.errors and sli.good" -}}
+{{- end -}}
+{{- end -}}

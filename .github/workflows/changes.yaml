@@ -12,6 +12,8 @@ on:
         value: ${{ jobs.changes.outputs.terraform }}
       ci:
         value: ${{ jobs.changes.outputs.ci }}
+      rules:
+        value: ${{ jobs.changes.outputs.rules }}
 
 # namerno bez permissions: bloka. Prava daje pozivalac.
 
@@ -23,6 +25,7 @@ jobs:
       chart: ${{ steps.filter.outputs.chart }}
       terraform: ${{ steps.filter.outputs.terraform }}
       ci: ${{ steps.filter.outputs.ci }}
+      rules: ${{ steps.filter.outputs.rules }}
     steps:
       - uses: actions/checkout@v7.0.1
 
@@ -42,6 +45,7 @@ jobs:
             ci: ['.github/**', 'tools/**']
             chart: ['charts/**', 'gitops/apps/**']
             terraform: ['infra/terraform/**']
+            rules: ['gitops/platform/monitoring/**', 'gitops/platform/operators/kube-prometheus-stack/**', 'charts/microservice/**', 'gitops/apps/**']
 
       - id: services
         env:
@@ -51,7 +55,7 @@ jobs:
           if [ "$CI_CHANGED" = "true" ]; then
             list=$(for d in apps/*/; do basename "$d"; done | jq -R . | jq -sc .)
           else
-            list=$(echo "$CHANGED" | jq -c '[.[] | select(. != "ci" and . != "chart" and . != "terraform")]')
+            list=$(echo "$CHANGED" | jq -c '[.[] | select(. != "ci" and . != "chart" and . != "terraform" and . != "rules")]')
           fi
           echo "services: $list"
           echo "list=$list" >> "$GITHUB_OUTPUT"

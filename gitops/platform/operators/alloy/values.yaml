@@ -1,0 +1,183 @@
+# Grafana Alloy v1.22.0 (grafana/alloy chart 1.16.0): one log agent per node, as a DaemonSet (19.6 §3).
+# Reads this node's pod log files and ships them to Loki. The root chart sets CLUSTER.
+
+
+# Gornji deo (controller, alloy podešavanja):
+# Podiže Alloy kao DaemonSet (po jedan pod na svakom EKS node-u), montira /var/log sa node-a kao read-only da bi čitao fajlove kontejnera,
+# i montira /var/lib/alloy na disk node-a da bi tu čuvao positions fajl (dokle je stigao sa čitanjem ako se pod restartuje).
+
+
+# Srednji deo (configMap.content — 4 bloka pipeline-a):
+
+#     discovery.kubernetes "pods" — pita Kubernetes API: "Daj mi spisak samo onih podova koji rade na MOM node-u (HOSTNAME)."
+
+#     discovery.relabel "pods" — prevodi sirove Kubernetes promenljive (__meta_kubernetes_...) u čitljive labele (namespace, service_name) i
+#     sklapa putanju fajla na disku (__path__ = /var/log/pods/*<pod_uid>/<container>/*.log) da bi loki.source.file znao koji fajl da čita.
+
+#     loki.process "pods" — skida containerd prefiks (stage.cri), parsira JSON (stage.json), baca DEBUG logove (stage.drop),
+#     prebacuje promenljive ID-jeve u structured_metadata i briše filename.
+
+#     loki.write "loki" — lepi cluster labelu i šalje logove HTTP-om na
+#     [http://loki.monitoring.svc:3100/loki/api/v1/push](http://loki.monitoring.svc:3100/loki/api/v1/push).
+
+
+# Donji deo (rbac + extraObjects + serviceMonitor):
+# Isključuje preširoka default RBAC prava samog Helm charta (koji po defaultu čita sve Secret-e u klasteru) i
+#  pravi minimalni ClusterRole koji Alloy-u daje pravo samo da vidi listu podova (get, list, watch),
+#  dok serviceMonitor uključuje metrike samog Alloy-a za Prometheus.
+
+crds:
+  create: false                       # the PodLogs CRD: not used here
+
+controller:
+  type: daemonset                     # one pod per node: each reads only its own node's /var/log/pods
+  # no tolerations: EKS has no control-plane nodes, and the managed nodes carry no taints
+  volumes:
+    extra:
+      - name: alloy-data
+        hostPath: {path: /var/lib/alloy, type: DirectoryOrCreate}
+
+alloy:
+  storagePath: /var/lib/alloy         # positions live here, on the node: a restarted agent resumes where it stopped
+  mounts:
+    varlog: true                      # the node's /var/log, read-only: /var/log/pods is inside
+    extra:
+      - name: alloy-data
+        mountPath: /var/lib/alloy
+  enableReporting: false              # no anonymous usage reports to Grafana Labs
+  # The image runs as root, which owns the log files: reading them needs no capability at all.
+  securityContext:
+    allowPrivilegeEscalation: false
+    readOnlyRootFilesystem: true
+    capabilities: {drop: [ALL]}
+    seccompProfile: {type: RuntimeDefault}
+  resources:
+    requests: {cpu: 20m, memory: 64Mi}
+    limits: {memory: 256Mi}
+  configMap:
+    content: |
+      // Pod logs (19.7): this node's pods → their files → CRI and JSON parsing → labels → Loki.
+
+      // 1. Give the pods on this node only. The chart sets HOSTNAME to the node's name (spec.nodeName).
+      discovery.kubernetes "pods" {
+        role = "pod"
+        selectors {
+          role  = "pod"
+          field = "spec.nodeName=" + sys.env("HOSTNAME")
+        }
+      }
+
+      // 2. we attach temp labels to every container: amespace, container, service_name, pod i node, that we will not use to make more labels for the stream
+
+      discovery.relabel "pods" {
+        targets = discovery.kubernetes.pods.targets
+
+        rule {
+          source_labels = ["__meta_kubernetes_namespace"]
+          target_label  = "namespace"
+        }
+        rule {
+          source_labels = ["__meta_kubernetes_pod_container_name"]
+          target_label  = "container"
+        }
+        // service_name: the pod's app.kubernetes.io/name label, or else the container's name. Without it, Loki
+        // would pick the first label it knows, `container`, and every Uber-lite service would be called "app".
+        rule {
+          source_labels = ["__meta_kubernetes_pod_label_app_kubernetes_io_name", "__meta_kubernetes_pod_container_name"]
+          separator     = ";"
+          regex         = "^;*([^;]+).*$"
+          target_label  = "service_name"
+        }
+        // Labels for now; step 3 moves them to structured metadata.
+        rule {
+          source_labels = ["__meta_kubernetes_pod_name"]
+          target_label  = "pod"
+        }
+        rule {
+          source_labels = ["__meta_kubernetes_pod_node_name"]
+          target_label  = "node"
+        }
+        rule {
+          source_labels = ["__meta_kubernetes_pod_uid", "__meta_kubernetes_pod_container_name"]
+          separator     = "/"
+          target_label  = "__path__"
+          replacement   = "/var/log/pods/*$1/*.log"
+        }
+      }
+
+      loki.source.file "pods" {
+        // the relabelled targets: each carries __path__, the glob to its container's log files
+        targets    = discovery.relabel.pods.output
+        forward_to = [loki.process.pods.receiver]
+        file_match {
+          enabled = true          // __path__ is a glob; files are found every 10 s
+        }
+      }
+
+      // 3. cleaning and parsing and filtering the lables to see what we want for the stream
+      // stuff like rider id will make a huge amount of stream which we do not want, so we filter it out to metadata instead of stream label
+
+      loki.process "pods" {
+        forward_to = [loki.write.loki.receiver]
+
+        // pulls the stream (stdout or stderr) as a label
+        stage.cri {}
+
+        // Uber-lite's JSON. Lines that aren't JSON (other apps) pass through unchanged.
+        stage.json {
+          expressions = {level = "", ride_id = "", trace_id = ""}
+        }
+
+        // Lines nobody needs: dropped here, before they cost anything (19.6 §6).
+        stage.drop {
+          source              = "level"
+          value               = "DEBUG"
+          drop_counter_reason = "debug"
+        }
+
+        // High-cardinality values: stored with each line, not indexed (19.6 §5). Moving pod and node here
+        // also removes them as labels.
+        stage.structured_metadata {
+          values = {pod = "", node = "", ride_id = "", trace_id = ""}
+        }
+
+        // loki.source.file adds a `filename` label: a new stream for every file. Drop it.
+        stage.label_drop {
+          values = ["filename"]
+        }
+      }
+
+      // 4. Loki, in the same namespace. we attach the cluster env as well. 'prod' and send to loki
+      loki.write "loki" {
+        endpoint {
+          url = "http://loki.monitoring.svc:3100/loki/api/v1/push"
+        }
+        external_labels = {cluster = sys.env("CLUSTER")}
+      }
+
+# The chart's default RBAC also reads every Secret and ConfigMap in the cluster. Log discovery needs one
+# thing: to list and watch pods. So the chart's RBAC is off, and ours is below.
+rbac:
+  create: false
+extraObjects:
+  - apiVersion: rbac.authorization.k8s.io/v1
+    kind: ClusterRole
+    metadata:
+      name: alloy-logs
+      labels: {app.kubernetes.io/name: alloy, app.kubernetes.io/part-of: monitoring}
+    rules:
+      - apiGroups: [""]
+        resources: [pods]
+        verbs: [get, list, watch]
+  - apiVersion: rbac.authorization.k8s.io/v1
+    kind: ClusterRoleBinding
+    metadata:
+      name: alloy-logs
+      labels: {app.kubernetes.io/name: alloy, app.kubernetes.io/part-of: monitoring}
+    roleRef: {apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: alloy-logs}
+    subjects:
+      - {kind: ServiceAccount, name: alloy, namespace: monitoring}
+
+# Alloy's own metrics: lines read, sent, dropped (19.6 §3).
+serviceMonitor:
+  enabled: true

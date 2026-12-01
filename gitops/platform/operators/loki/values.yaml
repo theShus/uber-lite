@@ -1,0 +1,77 @@
+# Loki 3.7.11 (grafana-community/loki 21.6.4), Monolithic mode za prod sa S3 backendom
+deploymentMode: Monolithic
+
+loki:
+  auth_enabled: false                 # jedan tenant ("fake"), bez X-Scope-OrgID zaglavlja
+  commonConfig:
+    replication_factor: 1             # 1 kopija jer imamo 1 monolithic repliku (za 3 replike stavlja se 3)
+  schemaConfig:
+    configs:
+      - from: "2026-12-01"            # datum od kog važi ova šema; buduće izmene se dodaju kao novi unos, nikad se ne menja postojeći
+        store: tsdb
+        object_store: s3
+        schema: v13                   # v13 + tsdb omogućava structured metadata (trace_id, ride_id, pod)
+        index:
+          prefix: loki_index_
+          period: 24h
+  storage:
+    type: s3
+    # bucketNames.chunks/ruler come from the root values (cluster.logsBucket, terraform -> argocd bridge):
+    # infra/terraform/argocd/main.tf (roots -> cluster.logsBucket) -> root app parameters -> here
+    # the name contains the account ID, which never goes into Git
+    s3:
+      region: eu-central-1
+  limits_config:
+    retention_period: 720h            # 30 dana (podrazumevano 0s čuva zauvek)
+  compactor:
+    retention_enabled: true           # bez ovoga compactor samo spaja indekse, ali nikad ne briše stare logove
+    delete_request_store: s3          # obavezno kada je uključena retencija
+
+serviceAccount:
+  create: true
+  name: loki # must match service_account in eks/observability.tf (the Pod Identity association)
+
+singleBinary:
+  replicas: 1
+  sidecar: false                      # ne koristimo LogQL alerting rule sidecar
+  # S3 credentials come from EKS Pod Identity: its webhook mounts its own token for the node agent,
+  # and Loki never calls the Kubernetes API. Kept at the chart's value.
+  automountServiceAccountToken: true
+  persistence:
+    enabled: true
+    size: 5Gi                         # lokalni EBS volumen za WAL (Write-Ahead Log) i radni direktorijum compactora
+  resources:
+    requests: {cpu: 100m, memory: 512Mi}
+    limits: {memory: 1Gi}
+
+# Isključujemo komponente koje nisu potrebne u Monolithic modu
+gateway:
+  enabled: false
+chunksCache:
+  enabled: false
+resultsCache:
+  enabled: false
+lokiCanary:
+  enabled: false
+test:
+  enabled: false
+
+# Loki izlaže svoje metrike Prometheus-u
+monitoring:
+  serviceMonitor:
+    enabled: true
+
+# Chart po defaultu ima replike za simple-scalable mod; moraju biti 0 da bi Monolithic prošao render
+backend:
+  replicas: 0
+read:
+  replicas: 0
+write:
+  replicas: 0
+
+# Sprečava chart da napravi ClusterRole koji čita sve ConfigMap-ove i Secret-e u klasteru
+sidecar:
+  rules:
+    enabled: false
+rbac:
+  namespaced: true

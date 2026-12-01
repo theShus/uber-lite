@@ -20,6 +20,11 @@ data "terraform_remote_state" "data" { # RDS master user for EACH active environ
   config   = { bucket = var.state_bucket, key = "data/${each.key}/terraform.tfstate", region = var.region }
 }
 
+data "terraform_remote_state" "monitoring" { # Loki/Tempo bucket names (prod only) - used to extract bucket names and set them in the operator values yaml
+  backend = "s3"
+  config  = { bucket = var.state_bucket, key = "monitoring/terraform.tfstate", region = var.region }
+}
+
 data "aws_eks_cluster" "hub" { # endpoint + CA for the helm provider (versions.tf), and the cluster name
   name = "ul-prod"
 }
@@ -130,6 +135,8 @@ locals {
               region            = var.region
               vpcId             = data.terraform_remote_state.network.outputs.vpc_id
               dbMasterSecretArn = local.db_master_secret_arns[env]
+              # S3 bucket for Loki (monitoring layer): the name holds the account ID, so it never goes into Git. prod only
+              logsBucket = env == "prod" ? data.terraform_remote_state.monitoring.outputs.buckets.loki : ""
             }
           }
         }

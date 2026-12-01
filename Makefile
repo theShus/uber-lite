@@ -81,6 +81,11 @@ up: guard-env
 	@if [ "$(ENV)" = qa ] && ! aws eks describe-cluster --name ul-prod --region $(REGION) >/dev/null 2>&1; then \
 	  echo "✗ QA is a spoke of prod's Argo CD: 'make up ENV=prod' first (18.6)"; exit 1; \
 	fi
+	@# Safety check 3: prod's eks and argocd layers read the monitoring state (Loki/Tempo buckets + roles, applied once).
+	@# Fail here, not 5 minutes in with a remote-state error. See infra/terraform/README.md
+	@if [ "$(ENV)" = prod ] && ! aws s3api head-object --bucket $(BUCKET) --key monitoring/terraform.tfstate >/dev/null 2>&1; then \
+	  echo "✗ no monitoring state: 'make tf-plan-monitoring && make tf-apply-monitoring' once first (19.7)"; exit 1; \
+	fi
 	@date '+== up $(ENV): start %T'
 	$(MAKE) network-up
 	@echo "== data and eks in parallel: each one's output appears when it finishes (~15 min)"

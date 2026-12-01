@@ -1,0 +1,13 @@
+heartbeat       alertname=Watchdog severity=none
+null            alertname=InfoInhibitor severity=none
+null            alertname=CPUThrottlingHigh severity=info team=rides
+rides-page      alertname=ErrorBudgetBurn severity=critical team=rides slo=rides-availability
+rides-chat      alertname=SomeWarning severity=warning team=rides
+drivers-page    alertname=ErrorBudgetBurn severity=critical team=drivers slo=location-accepted
+drivers-chat    alertname=SomeWarning severity=warning team=drivers
+payments-page   alertname=ErrorBudgetBurn severity=critical team=payments slo=payments-success
+payments-chat   alertname=SomeWarning severity=warning team=payments
+platform-page   alertname=ArgoCDClusterUnreachable severity=critical team=platform
+platform-chat   alertname=ArgoCDAppDegraded severity=warning team=platform
+platform-page   alertname=KubeAPIErrorBudgetBurn severity=critical
+platform-chat   alertname=KubePodCrashLooping severity=warning namespace=uber-lite

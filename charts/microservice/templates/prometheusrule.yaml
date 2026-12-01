@@ -1,0 +1,46 @@
+{{- if .Values.slos }}
+{{/* Every SLO becomes its error ratio over four windows (recording rules) and two multi-window
+     burn-rate alerts (19.5). Error budgets are over 30 days; the factors are the SRE workbook's. */}}
+{{- $name := include "microservice.name" . }}
+{{- $team := required "team is required" .Values.team }}
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: {{ $name }}-slos
+  labels:
+    {{- include "microservice.labels" . | nindent 4 }}
+spec:
+  groups:
+    {{- range $slo := .Values.slos }}
+    - name: {{ $name }}-{{ $slo.name }}
+      rules:
+        {{- range $window := list "5m" "30m" "1h" "6h" }}
+        - record: slo:sli_error:ratio_rate{{ $window }}
+          expr: |-
+            {{- include "microservice.sloErrorRatio" (dict "sli" $slo.sli "job" $name "window" $window) | nindent 12 }}
+          labels:
+            slo: {{ $slo.name }}
+        {{- end }}
+        {{- range $tier := list
+              (dict "factor" "14.4" "long" "1h" "short" "5m" "for" "2m" "lasts" "about 2 days")
+              (dict "factor" "6" "long" "6h" "short" "30m" "for" "15m" "lasts" "about 5 days") }}
+        {{- $match := printf "{job=%q, slo=%q}" $name $slo.name }}
+        {{- $threshold := printf "(%s * (1 - %v / 100))" $tier.factor $slo.objective }}
+        - alert: ErrorBudgetBurn # naslov u teams app
+          expr: |-
+            slo:sli_error:ratio_rate{{ $tier.long }}{{ $match }} > {{ $threshold }}
+            and
+            slo:sli_error:ratio_rate{{ $tier.short }}{{ $match }} > {{ $threshold }}
+          for: {{ $tier.for }}
+          labels:
+            severity: critical
+            team: {{ $team }}
+            slo: {{ $slo.name }}
+            long: {{ $tier.long }}
+            short: {{ $tier.short }}
+          annotations:
+            summary: {{ printf "%s is burning its %s error budget %sx too fast" $name $slo.name $tier.factor | quote }}
+            description: {{ printf "%s. Bad events over the last %s: {{ $value | humanizePercentage }}; the objective is %v%%. At this rate the 30-day budget lasts %s." ($slo.description | default $slo.name) $tier.long $slo.objective $tier.lasts | quote }}
+        {{- end }}
+    {{- end }}
+{{- end }}

@@ -28,3 +28,17 @@ route:
     konghq.com/plugins: key-auth-riders
 
 team: rides
+
+slos:
+  - name: rides-availability
+    objective: 99.5
+    description: POST /rides answers without a 5xx
+    sli:
+      errors: {metric: http_requests_total, matchers: 'method="POST", route="/rides", status=~"5.."'}
+      total: {metric: http_requests_total, matchers: 'method="POST", route="/rides"'}
+  - name: rides-latency
+    objective: 99
+    description: POST /rides answers within 0.5 s
+    sli:
+      good: {metric: http_request_duration_seconds_bucket, matchers: 'method="POST", route="/rides", le="0.5"'}
+      total: {metric: http_request_duration_seconds_count, matchers: 'method="POST", route="/rides"'}

@@ -92,6 +92,19 @@ jobs:
       - run: bash tools/validate-chart.sh dev
 
 
+  rules:  # 19.5: every alerting rule and the Alertmanager config, checked offline (the admission webhook is off)
+    needs: changes
+    if: needs.changes.outputs.rules == 'true' || needs.changes.outputs.ci == 'true'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: azure/setup-helm@v5.0.1
+        with:
+          version: v4.3.0
+      - run: bash tools/ci/install-prom-tools.sh
+      - run: bash tools/check-rules.sh   # yq comes with GitHub's Ubuntu runners
+
+
   terraform:
     needs: changes
     if: needs.changes.outputs.terraform == 'true' || needs.changes.outputs.ci == 'true'
@@ -141,7 +154,7 @@ jobs:
 
   ci-ok:
     if: always()
-    needs: [changes, lint, test, images, chart, terraform]
+    needs: [changes, lint, test, images, chart, terraform, rules]
     runs-on: ubuntu-24.04
     steps:
       - name: every job passed or was skipped

@@ -3,6 +3,8 @@ kind: Kustomization
 resources:
   - argo-servicemonitor.yaml
   - red-rules.yaml
+  - fleet-rules.yaml
+  - alert-sink.yaml
 configMapGenerator:
   - name: dashboard-uber-lite-red
     namespace: monitoring

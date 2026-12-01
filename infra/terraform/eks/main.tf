@@ -15,7 +15,7 @@ locals {
 # trivy:ignore:AWS-0104:exp:2027-01-31 -- nodes need egress (ECR, STS, EKS) through NAT; per-workload egress is limited by NetworkPolicies
 module "eks" {
   source  = "terraform-aws-modules/eks/aws"
-  version = "21.29.0"
+  version = "21.30.2"
 
   name               = local.name
   kubernetes_version = var.kubernetes_version

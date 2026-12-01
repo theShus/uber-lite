@@ -3,3 +3,4 @@ kind: Kustomization
 resources:
   - ../base
   - grafana-admin-secret.yaml
+  - grafana-datasource-loki.yaml

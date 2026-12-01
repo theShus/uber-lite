@@ -1,0 +1,22 @@
+# Loki as a Grafana data source, prod only (Loki runs only on prod). Not in the kube-prometheus-stack values:
+# dev and prod share that file, and dev would get a data source pointing at nothing.
+# Grafana's datasource sidecar watches ConfigMaps labelled grafana_datasource=1 in this namespace and reloads them live.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: grafana-datasource-loki
+  labels:
+    grafana_datasource: "1"
+    app.kubernetes.io/name: grafana
+    app.kubernetes.io/part-of: monitoring
+data:
+  loki.yaml: |
+    apiVersion: 1
+    datasources:
+      - name: Loki
+        uid: loki                 # fixed: dashboards and the trace links (19.8) refer to it by uid
+        type: loki
+        access: proxy             # Grafana's backend queries Loki; the browser never reaches it
+        url: http://loki.monitoring.svc:3100
+        jsonData:
+          maxLines: 1000

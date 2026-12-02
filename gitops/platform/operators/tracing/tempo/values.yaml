@@ -1,0 +1,30 @@
+# Tempo 3.1.0 (grafana-community/tempo 3.2.0), monolithic mode za prod sa S3 skladištem
+tempo:
+  retention: 168h                     # 7 days  (chart 3.2.0+ ovo prosleđuje u backend_worker.compaction.block_retention)
+  reportingEnabled: false             # no anonimus telematry sending
+  storage:
+    trace:
+      backend: s3
+      s3:
+        endpoint: s3.eu-central-1.amazonaws.com # global value for the region for s3 service
+        region: eu-central-1
+  resources:
+    requests: {cpu: 100m, memory: 256Mi}
+    limits: {memory: 768Mi}
+  securityContext:
+    allowPrivilegeEscalation: false
+    readOnlyRootFilesystem: true
+    capabilities: {drop: [ALL]}
+    seccompProfile: {type: RuntimeDefault}
+
+persistence:
+  enabled: true                       # lokalni EBS volumen za live-store WAL i privremene blokove pre slanja na S3
+  size: 5Gi
+
+serviceAccount:
+  create: true
+  name: tempo
+  automountServiceAccountToken: true  # obavezno na EKS-u da bi Pod Identity ubacio AWS kredencijale za S3
+
+serviceMonitor:
+  enabled: true

@@ -1,0 +1,50 @@
+# OpenTelemetry Collector 0.162.0 (chart 0.176.0), Deployment: OTLP in, Tempo out
+fullnameOverride: otel-collector      # full name of the servcie where microservices send spans to (port 4318)
+mode: deployment
+image:
+  repository: otel/opentelemetry-collector-k8s
+replicaCount: 1
+
+config:
+  receivers:
+    jaeger: null                      # gasimo nepotrebne default receivere; primamo isključivo OTLP
+    zipkin: null
+    prometheus: null
+  exporters:
+    debug: null
+    otlp_grpc/tempo:
+      endpoint: tempo.monitoring.svc:4317
+      tls:
+        insecure: true                # interni gRPC saobraćaj unutar monitoring namespace-a
+  service:
+    pipelines:
+      logs: null
+      metrics: null
+      traces:
+        receivers: [otlp]
+        processors: [memory_limiter, batch] # memory limiter first so it can start clearing them at 80% mem useage, before batch fills up RAM and causes OOMkill
+        exporters: [otlp_grpc/tempo]
+
+ports:
+  jaeger-compact: {enabled: false}
+  jaeger-thrift: {enabled: false}
+  jaeger-grpc: {enabled: false}
+  zipkin: {enabled: false}
+  metrics: {enabled: true}
+
+resources:
+  requests: {cpu: 50m, memory: 128Mi}
+  limits: {memory: 512Mi}             # memory_limiter odbija spanove na ~80% ovog limita pre OOMKill-a
+
+securityContext:
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
+  capabilities: {drop: [ALL]}
+  runAsNonRoot: true
+  seccompProfile: {type: RuntimeDefault}
+
+serviceAccount:
+  automountServiceAccountToken: false # ne zove K8s API (podovi sami šalju k8s.pod.name kroz chart 0.8.0)
+
+serviceMonitor:
+  enabled: true

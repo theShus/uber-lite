@@ -137,6 +137,7 @@ locals {
               dbMasterSecretArn = local.db_master_secret_arns[env]
               # S3 bucket for Loki (monitoring layer): the name holds the account ID, so it never goes into Git. prod only
               logsBucket = env == "prod" ? data.terraform_remote_state.monitoring.outputs.buckets.loki : ""
+              tracesBucket = env == "prod" ? data.terraform_remote_state.monitoring.outputs.buckets.tempo : ""
             }
           }
         }

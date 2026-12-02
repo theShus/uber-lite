@@ -112,6 +112,22 @@ metrics:
     podLabels:
       app.kubernetes.io/name: prometheus
 
+# Traces (19.8). Off by default; the services ApplicationSet turns it on per cluster (the uber-lite/tracing label).
+# On: the OTEL_* settings go into the ConfigMap (the app exports spans with OTLP over HTTP), the pod's name
+# becomes a span attribute, and the NetworkPolicy lets the pod reach the collector.
+tracing:
+  enabled: false
+  endpoint: http://otel-collector.monitoring.svc:4318
+  sampleRatio: "1.0"        # the share of new traces kept; a span whose parent was sampled follows its parent
+  # Request headers recorded on the server span as http.request.header.<name>. Kong's correlation-id plugin
+  # sets X-Request-ID at the edge: with it on the span, the ID a client got back finds its trace in Tempo.
+  captureRequestHeaders: x-request-id
+  collector:                # the egress rule's peer
+    namespace: monitoring
+    podLabels:
+      app.kubernetes.io/name: opentelemetry-collector
+    port: 4318
+
 # Service level objectives (19.5). Each one becomes recording rules and two burn-rate alerts in this
 # service's PrometheusRule. The SLI is the share of bad events, from either
 #   errors + total: bad events over all events (5xx responses, failed payments), or

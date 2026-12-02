@@ -1,0 +1,24 @@
+# templates/service.yaml for rider-api (prod). Documentation only, see README.md.
+# A ClusterIP: one virtual IP + DNAT rules on every node to the Ready pods matching the selector.
+# Kong's HTTPRoute and the ServiceMonitor both point at it.
+apiVersion: v1
+kind: Service
+metadata:
+  name: rider-api
+  labels:
+    app.kubernetes.io/name: rider-api
+    app.kubernetes.io/instance: rider-api
+    app.kubernetes.io/version: "0.1.0"
+    app.kubernetes.io/part-of: uber-lite
+    app.kubernetes.io/managed-by: Helm
+    helm.sh/chart: microservice-0.8.0
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: rider-api
+    app.kubernetes.io/instance: rider-api
+  ports:
+    - name: http                # the ServiceMonitor selects this NAME
+      port: 80                  # <- service.httpPort
+      targetPort: http          # the container's named port (8080)
+    # a `grpc` port would follow here when ports.grpc is set (pricing-service: 50051)

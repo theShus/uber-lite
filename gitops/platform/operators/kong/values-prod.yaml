@@ -31,3 +31,7 @@ gateway:
     real_ip_header: CF-Connecting-IP # CF knows the real user IP, and stores it in this header, we just say to kong, real ip is here
     trusted_ips: 10.0.0.0/16   # the VPC, where cloudflared runs; never 0.0.0.0/0
     real_ip_recursive: "off" # we take the ip as it is, no changes to it
+    # Traces (19.8), for the opentelemetry KongClusterPlugin (gateway/prod). Default "off" = Kong makes no spans.
+    # "request" = one span per request; "all" adds a span per phase/plugin/DNS/balancer try (noisy, good for deep dives).
+    tracing_instrumentations: request
+    tracing_sampling_rate: "1.0"     # 100% of tracing saved, default 0.01. Kong's docs recommend setting it here, not in the plugin

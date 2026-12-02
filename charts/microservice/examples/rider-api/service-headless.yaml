@@ -1,0 +1,32 @@
+# templates/service-headless.yaml, rendered for PRICING-SERVICE (prod). Documentation only, see README.md.
+# rider-api renders nothing here (service.headless: false). pricing-service sets service.headless: true.
+#
+# Why: gRPC = HTTP/2 = one long-lived TCP connection. kube-proxy's DNAT picks a pod once per connection
+# (the SYN packet; conntrack repeats the choice), so every call from rider-api lands on the same pricing pod,
+# even after the HPA adds more. clusterIP: None makes DNS return every Ready pod IP (one A record each), and
+# rider-api's gRPC client balances round-robin over them: PRICING_ADDR=dns:///pricing-service-headless...
+apiVersion: v1
+kind: Service
+metadata:
+  name: pricing-service-headless
+  labels:
+    app.kubernetes.io/name: pricing-service
+    app.kubernetes.io/instance: pricing-service
+    app.kubernetes.io/version: "0.1.0"
+    app.kubernetes.io/part-of: uber-lite
+    app.kubernetes.io/managed-by: Helm
+    helm.sh/chart: microservice-0.8.0
+    uber-lite/headless: "true"       # the ServiceMonitor skips it: one scrape per pod, not two
+spec:
+  clusterIP: None                    # headless: no virtual IP, no DNAT; DNS answers with pod IPs
+  selector:
+    app.kubernetes.io/name: pricing-service
+    app.kubernetes.io/instance: pricing-service
+  ports:
+    - name: http
+      port: 80
+      targetPort: http
+    - name: grpc                     # <- ports.grpc: 50051
+      port: 50051
+      targetPort: grpc
+      appProtocol: kubernetes.io/h2c # HTTP/2 without TLS (cleartext gRPC)

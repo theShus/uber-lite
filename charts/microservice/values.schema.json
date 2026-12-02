@@ -149,6 +149,26 @@
       },
       "additionalProperties": false
     },
+    "tracing": {
+      "type": "object",
+      "properties": {
+        "enabled": {"type": "boolean"},
+        "endpoint": {"type": "string", "pattern": "^https?://"},
+        "sampleRatio": {"type": "string", "pattern": "^(0(\\.[0-9]+)?|1(\\.0+)?)$"},
+        "captureRequestHeaders": {"type": "string"},
+        "collector": {
+          "type": "object",
+          "required": ["namespace", "podLabels", "port"],
+          "properties": {
+            "namespace": {"type": "string", "minLength": 1},
+            "podLabels": {"type": "object", "additionalProperties": {"type": "string"}},
+            "port": {"type": "integer", "minimum": 1, "maximum": 65535}
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
     "slos": {
       "type": "array",
       "items": {

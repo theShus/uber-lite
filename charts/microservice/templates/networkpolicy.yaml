@@ -28,6 +28,15 @@ spec:
           protocol: TCP
     {{- end }}
   egress:
+    {{- if .Values.tracing.enabled }}
+    {{- with .Values.tracing.collector }}
+    - to:                                       # the OpenTelemetry Collector, receiving spans (19.8)
+        - {{- include "microservice.peer" (dict "namespace" .namespace "podLabels" .podLabels) | trim | nindent 10 }}
+      ports:
+        - port: {{ .port }}
+          protocol: TCP
+    {{- end }}
+    {{- end }}
     {{- range concat .Values.networkPolicy.allowTo .Values.networkPolicy.extraAllowTo }}
     - to:
         - {{- include "microservice.peer" . | trim | nindent 10 }}

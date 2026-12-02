@@ -57,7 +57,7 @@ locals {
       # why is it in terraform and not yaml? because it holds my aws account id / registry that we dont want to hard code and put on git
       in-cluster = {
         server      = "https://kubernetes.default.svc"
-        labels      = { "uber-lite/env" = "prod", "uber-lite/services" = "true" }
+        labels      = { "uber-lite/env" = "prod", "uber-lite/services" = "true", "uber-lite/tracing" = "true" } # 19.8: a Collector runs here
         annotations = { "uber-lite/image-prefix" = local.image_prefix }
         config      = { tlsClientConfig = { insecure = false } }
       }
@@ -69,7 +69,7 @@ locals {
     {
       for s in local.spokes : "ul-${s}" => {
         server      = data.aws_eks_cluster.spoke[s].endpoint
-        labels      = { "uber-lite/env" = s, "uber-lite/services" = "true" }
+        labels      = { "uber-lite/env" = s, "uber-lite/services" = "true", "uber-lite/tracing" = "false" } # no Collector on QA
         annotations = { "uber-lite/image-prefix" = local.image_prefix }
         config = {
           awsAuthConfig   = { clusterName = "ul-${s}" }

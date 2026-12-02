@@ -72,14 +72,23 @@ spec:
           envFrom:
             - configMapRef:
                 name: {{ include "microservice.name" . }}
-          {{- with .Values.secretEnv }}
+          {{- if or .Values.secretEnv .Values.tracing.enabled }}
           env:
-            {{- range $name, $ref := . }}
+            {{- range $name, $ref := .Values.secretEnv }}
             - name: {{ $name }}
               valueFrom:
                 secretKeyRef:
                   name: {{ $ref.secretName }}
                   key: {{ $ref.key }}
+            {{- end }}
+            {{- if .Values.tracing.enabled }}
+            # Which pod and namespace a span came from (19.8). $(POD_NAME) is the variable just above.
+            - name: POD_NAME
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.name
+            - name: OTEL_RESOURCE_ATTRIBUTES
+              value: "k8s.pod.name=$(POD_NAME),k8s.namespace.name={{ .Release.Namespace }}"
             {{- end }}
           {{- end }}
           resources:

@@ -1,0 +1,33 @@
+# templates/httproute.yaml for rider-api (prod). Documentation only, see README.md.
+# <- route.enabled: true (kind HTTPRoute is the default). Attaches to Kong's Gateway `uber-lite` (namespace kong)
+# and sends https://api.aws.shus.world/rides... to the rider-api Service.
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: rider-api
+  labels:
+    app.kubernetes.io/name: rider-api
+    app.kubernetes.io/instance: rider-api
+    app.kubernetes.io/version: "0.1.0"
+    app.kubernetes.io/part-of: uber-lite
+    app.kubernetes.io/managed-by: Helm
+    helm.sh/chart: microservice-0.8.0
+  annotations:
+    konghq.com/protocols: https                    # platform policy: HTTPRoute je samo HTTPS (fixed in the chart)
+    konghq.com/https-redirect-status-code: "301"   # fixed in the chart: http -> https
+    konghq.com/plugins: key-auth-riders            # <- route.annotations: Kong plugins for this route only
+spec:
+  parentRefs:                       # <- route.gateway
+    - name: uber-lite
+      namespace: kong
+      sectionName: https            # the Gateway's HTTPS listener
+  hostnames:
+    - api.aws.shus.world            # <- route.hostnames (values-prod)
+  rules:
+    - matches:                      # one match per entry in route.pathPrefixes
+        - path:
+            type: PathPrefix
+            value: /rides
+      backendRefs:
+        - name: rider-api
+          port: 80                  # the Service port, not the container port

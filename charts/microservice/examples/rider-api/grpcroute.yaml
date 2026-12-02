@@ -1,0 +1,26 @@
+# templates/grpcroute.yaml, rendered for PRICING-SERVICE (prod). Documentation only, see README.md.
+# rider-api renders nothing here (route.kind is HTTPRoute). pricing-service sets route.kind: GRPCRoute,
+# and the chart fails the render if ports.grpc is 0 (a GRPCRoute needs a gRPC port to point at).
+# Kong matches gRPC by host (and optionally service/method), not by URL path.
+apiVersion: gateway.networking.k8s.io/v1
+kind: GRPCRoute
+metadata:
+  name: pricing-service
+  labels:
+    app.kubernetes.io/name: pricing-service
+    app.kubernetes.io/instance: pricing-service
+    app.kubernetes.io/version: "0.1.0"
+    app.kubernetes.io/part-of: uber-lite
+    app.kubernetes.io/managed-by: Helm
+    helm.sh/chart: microservice-0.8.0
+spec:
+  parentRefs:                        # <- route.gateway (same Gateway and listener as the HTTPRoutes)
+    - name: uber-lite
+      namespace: kong
+      sectionName: https
+  hostnames:
+    - pricing.aws.shus.world         # <- route.hostnames (pricing's values-prod)
+  rules:                             # no matches = every gRPC service and method on this host
+    - backendRefs:
+        - name: pricing-service      # the ClusterIP Service, its grpc port
+          port: 50051

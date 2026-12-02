@@ -1,0 +1,130 @@
+# templates/deployment.yaml for rider-api (prod). Documentation only, see README.md.
+# No `replicas:` field: the HPA owns the count (autoscaling.enabled). With autoscaling off, `replicas: 2` appears.
+# Most of this file is chart defaults; the service only chose image, env/secretEnv and tracing.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: rider-api
+  labels:
+    app.kubernetes.io/name: rider-api
+    app.kubernetes.io/instance: rider-api
+    app.kubernetes.io/version: "0.1.0"
+    app.kubernetes.io/part-of: uber-lite
+    app.kubernetes.io/managed-by: Helm
+    helm.sh/chart: microservice-0.8.0
+spec:
+  revisionHistoryLimit: 5                  # old ReplicaSets kept for `kubectl rollout undo`
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1                          # one extra pod during a rollout
+      maxUnavailable: 0                    # never below the current count
+  selector:                                # immutable: only the two labels that never change
+    matchLabels:
+      app.kubernetes.io/name: rider-api
+      app.kubernetes.io/instance: rider-api
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: rider-api
+        app.kubernetes.io/instance: rider-api
+        app.kubernetes.io/version: "0.1.0"
+        app.kubernetes.io/part-of: uber-lite
+        app.kubernetes.io/managed-by: Helm
+        helm.sh/chart: microservice-0.8.0
+      annotations:
+        # sha256 of the rendered configmap.yaml: an env change alters the pod template, so the pods roll.
+        # envFrom alone is read only at container start; without this a ConfigMap change would wait for a restart.
+        checksum/config: 139169886c3755937746bc2ebd7aa83aef4a3f658f4dc56dfe23e922a371bb1d
+    spec:
+      serviceAccountName: rider-api
+      automountServiceAccountToken: false  # <- serviceAccount.automountToken
+      terminationGracePeriodSeconds: 30    # <- shutdown.terminationGracePeriodSeconds
+      securityContext:                     # pod level <- podSecurity
+        runAsNonRoot: true
+        runAsUser: 10001                   # the Dockerfile's USER
+        runAsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      topologySpreadConstraints:           # <- topologySpread.enabled: spread across zones, then nodes
+        - maxSkew: 1
+          topologyKey: topology.kubernetes.io/zone
+          whenUnsatisfiable: ScheduleAnyway   # <- topologySpread.zoneWhenUnsatisfiable: prefer, don't block
+          labelSelector:
+            matchLabels:
+              app.kubernetes.io/name: rider-api
+              app.kubernetes.io/instance: rider-api
+          matchLabelKeys: ["pod-template-hash"]   # count only this ReplicaSet's pods (rollouts don't skew)
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels:
+              app.kubernetes.io/name: rider-api
+              app.kubernetes.io/instance: rider-api
+          matchLabelKeys: ["pod-template-hash"]
+      containers:
+        - name: app
+          # <- image.repository + "@" + image.digest (values-prod). A digest wins over a tag.
+          image: <registry>/uber-lite/rider-api@sha256:59393b8e446cef5373379cb3e96a90c1f5081183af66a7f7a50cf42c744abfee
+          imagePullPolicy: IfNotPresent    # <- image.pullPolicy
+          ports:
+            - name: http                   # <- ports.http. Probes, Service and NetworkPolicy use the NAME
+              containerPort: 8080
+          envFrom:
+            - configMapRef:
+                name: rider-api            # every key in configmap.yaml
+          env:
+            - name: DATABASE_URL           # <- secretEnv.DATABASE_URL: {secretName: rider-api-db, key: url}
+              valueFrom:
+                secretKeyRef:
+                  name: rider-api-db
+                  key: url
+            # Which pod and namespace a span came from (19.8). $(POD_NAME) is the variable just above.
+            - name: POD_NAME               # <- tracing.enabled (Downward API)
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.name
+            - name: OTEL_RESOURCE_ATTRIBUTES   # $(VAR) works only for variables defined EARLIER in this list
+              value: "k8s.pod.name=$(POD_NAME),k8s.namespace.name=uber-lite"
+          resources:                       # <- resources: memory limit = request, no CPU limit
+            limits:
+              memory: 128Mi
+            requests:
+              cpu: 50m
+              memory: 128Mi
+          startupProbe:                    # <- probes.startup: up to 15 x 2 s = 30 s to start
+            failureThreshold: 15
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 2
+          readinessProbe:                  # <- probes.readiness: may check dependencies (DB, Kafka)
+            failureThreshold: 2
+            httpGet:
+              path: /readyz
+              port: http
+            periodSeconds: 5
+          livenessProbe:                   # <- probes.liveness: never checks dependencies
+            failureThreshold: 3
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 10
+            timeoutSeconds: 2
+          lifecycle:
+            preStop:
+              sleep:                       # <- shutdown.preStopSeconds: endpoints are removed before SIGTERM
+                seconds: 5
+          securityContext:                 # container level, fixed in the chart
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: tmp                    # the only writable path (read-only root FS)
+              mountPath: /tmp
+      volumes:
+        - name: tmp
+          emptyDir:
+            sizeLimit: 64Mi

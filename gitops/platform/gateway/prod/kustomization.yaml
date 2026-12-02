@@ -4,6 +4,7 @@ kind: Kustomization
 resources:
   - ../base
   - partner-key.yaml
+  - opentelemetry.yaml              # Kong's spans, prod only: dev has no Collector (19.8)
 
 # replace host names for env
 

@@ -20,3 +20,12 @@ data:
         url: http://loki.monitoring.svc:3100
         jsonData:
           maxLines: 1000
+          # Log -> trace (19.8): a line's trace_id (structured metadata, set by Alloy) becomes a "View trace" link.
+          # Provisioning files expand $VAR, so Grafana's own ${...} macros are written $${...}.
+          derivedFields:
+            - name: TraceID
+              matcherType: label        # match a label / structured metadata key by name, not a regex over the line
+              matcherRegex: trace_id
+              datasourceUid: tempo
+              url: '$${__value.raw}'
+              urlDisplayLabel: View trace

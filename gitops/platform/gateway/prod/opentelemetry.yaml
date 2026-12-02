@@ -1,0 +1,28 @@
+# Kong plugin that starts the and the root span, and every other span starts from it, its named after Kong
+# traceparent header goes upstream, so rider-api's server span becomes its child.
+
+#The trace then shows the time spent in Kong (rate limit, key auth, routing) before the service even sees the request.
+
+# Next to request-id (correlation-id): X-Request-ID still goes back to the client, and the services record it
+# on their server span (captureRequestHeaders), so a client's request ID finds its trace.
+
+apiVersion: configuration.konghq.com/v1
+kind: KongClusterPlugin
+metadata:
+  name: opentelemetry
+  annotations:
+    kubernetes.io/ingress.class: kong
+  labels:
+    global: "true"                  # every route, like request-id
+    app.kubernetes.io/part-of: uber-lite
+plugin: opentelemetry
+config:
+  traces_endpoint: http://otel-collector.monitoring.svc:4318/v1/traces   # OTLP over HTTP, the Collector's 4318
+  resource_attributes:
+    service.name: kong              # the default, written out: Tempo lists it next to the eight services
+  propagation:
+    # Lab: a client may send its own traceparent (handy for finding a curl in Tempo). A public production edge
+    # often ignores incoming context instead, so outsiders can't choose trace IDs or force sampling.
+    extract: [w3c]
+    inject: [w3c]
+    default_format: w3c

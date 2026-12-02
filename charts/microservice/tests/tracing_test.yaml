@@ -1,0 +1,82 @@
+suite: tracing
+templates:
+  - configmap.yaml
+  - deployment.yaml
+  - networkpolicy.yaml
+release:
+  name: trip-service
+  namespace: uber-lite
+set:
+  image.repository: example/app
+tests:
+  - it: exports nothing unless tracing is on
+    template: configmap.yaml
+    asserts:
+      - notExists:
+          path: data.OTEL_EXPORTER_OTLP_ENDPOINT
+
+  - it: points the app at the collector, under the service's own name
+    template: configmap.yaml
+    set:
+      tracing.enabled: true
+    asserts:
+      - equal:
+          path: data.OTEL_EXPORTER_OTLP_ENDPOINT
+          value: http://otel-collector.monitoring.svc:4318
+      - equal:
+          path: data.OTEL_SERVICE_NAME
+          value: trip-service
+      - equal:
+          path: data.OTEL_TRACES_SAMPLER
+          value: parentbased_traceidratio
+      - equal:
+          path: data.OTEL_INSTRUMENTATION_HTTP_CAPTURE_HEADERS_SERVER_REQUEST
+          value: x-request-id
+
+  - it: lets tracing's settings win over env
+    template: configmap.yaml
+    set:
+      tracing.enabled: true
+      env.OTEL_SERVICE_NAME: something-else
+      env.LOG_LEVEL: INFO
+    asserts:
+      - equal:
+          path: data.OTEL_SERVICE_NAME
+          value: trip-service
+      - equal:
+          path: data.LOG_LEVEL
+          value: INFO
+
+  - it: names the pod in every span
+    template: deployment.yaml
+    set:
+      tracing.enabled: true
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: OTEL_RESOURCE_ATTRIBUTES
+            value: k8s.pod.name=$(POD_NAME),k8s.namespace.name=uber-lite
+
+  - it: lets the pod reach the collector, and nothing more
+    template: networkpolicy.yaml
+    set:
+      tracing.enabled: true
+    asserts:
+      - equal:
+          path: spec.egress[0].to[0].namespaceSelector.matchLabels["kubernetes.io/metadata.name"]
+          value: monitoring
+      - equal:
+          path: spec.egress[0].ports[0].port
+          value: 4318
+      - lengthEqual:
+          path: spec.egress
+          count: 1
+
+  - it: refuses a sample ratio above 1
+    template: configmap.yaml
+    set:
+      tracing.enabled: true
+      tracing.sampleRatio: "2"
+    asserts:
+      - failedTemplate: {}

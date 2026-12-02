@@ -18,7 +18,7 @@ cluster: # gotten from terraform in prod, pulls data from values-prod.yaml (  in
   vpcId: ""
   dbMasterSecretArn: ""
   logsBucket: ""
-  tracesBucket : ""
+  tracesBucket: ""
 
 components:
   # Default gp3 StorageClass (ebs.csi.aws.com) for encrypted EBS volumes on AWS (no CRDs)
@@ -167,7 +167,7 @@ components:
     namespace: monitoring
     chart: {repo: https://open-telemetry.github.io/opentelemetry-helm-charts, name: opentelemetry-collector, version: 0.176.0}
     values:
-      - gitops/latform/operators/tracing/otel-collector/values.yaml
+      - gitops/platform/operators/tracing/otel-collector/values.yaml
 
   # Alloy DaemonSet: reads every node's pod log files and pushes them to Loki (after Loki: wave 3)
   alloy:

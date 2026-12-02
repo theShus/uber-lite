@@ -1,0 +1,82 @@
+# templates/networkpolicy.yaml for rider-api (prod). Documentation only, see README.md.
+# The namespace already has default-deny + DNS egress (Stage 1). This policy opens only rider-api's own traffic.
+#   ingress <- metrics.scrapeFrom, then networkPolicy.allowFrom
+#   egress  <- tracing.collector (when tracing is on), then networkPolicy.allowTo, then extraAllowTo (values-prod)
+# Peer shapes: {podName} -> podSelector name label; {namespace} -> namespaceSelector; both -> both in ONE
+# peer (AND); {cidr} -> ipBlock. Separate list items under `from`/`to` would mean OR.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: rider-api
+  labels:
+    app.kubernetes.io/name: rider-api
+    app.kubernetes.io/instance: rider-api
+    app.kubernetes.io/version: "0.1.0"
+    app.kubernetes.io/part-of: uber-lite
+    app.kubernetes.io/managed-by: Helm
+    helm.sh/chart: microservice-0.8.0
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: rider-api
+      app.kubernetes.io/instance: rider-api
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:                          # Prometheus, scraping for the ServiceMonitor (19.2) <- metrics.scrapeFrom
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: monitoring
+          podSelector:               # no dash: same peer as the namespaceSelector (AND)
+            matchLabels:
+              app.kubernetes.io/name: prometheus
+      ports:
+        - port: http                 # the pod's named container port (8080), after the Service's DNAT
+          protocol: TCP
+    - from:                          # <- allowFrom: {podName: simulator, port: http}
+        - podSelector:               # no namespaceSelector = same namespace (uber-lite)
+            matchLabels:
+              app.kubernetes.io/name: simulator
+      ports:
+        - port: http
+          protocol: TCP
+    - from:                          # <- allowFrom: {namespace: kong, port: http} (Kong proxy pods)
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kong
+      ports:
+        - port: http
+          protocol: TCP
+  egress:
+    - to:                            # the OpenTelemetry Collector, receiving spans (19.8) <- tracing.collector
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: monitoring
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: opentelemetry-collector
+      ports:
+        - port: 4318
+          protocol: TCP
+    - to:                            # <- allowTo: {podName: pricing-service, port: 50051}
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: pricing-service
+      ports:
+        - port: 50051
+          protocol: TCP
+    - to:                            # <- allowTo: Kafka brokers, Strimzi's own label
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: data
+          podSelector:
+            matchLabels:
+              strimzi.io/cluster: kafka
+      ports:
+        - port: 9092
+          protocol: TCP
+    - to:                            # <- extraAllowTo (values-prod): RDS in the data subnets
+        - ipBlock:
+            cidr: 10.0.200.0/23
+      ports:
+        - port: 5432
+          protocol: TCP

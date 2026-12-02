@@ -59,6 +59,10 @@ spec:
           parameters:
             - name: image.repository             # dev: "rider-api" (a local image); qa/prod: <registry>/uber-lite/rider-api
               value: '{{ index .metadata.annotations "uber-lite/image-prefix" }}{{ .path.basename }}'
+            # per cluster (19.8): "true" only where a Collector runs (prod). A cluster without the label
+            # (dev, QA) gets "false": `index` returns "" for a missing label, and the chart schema wants a boolean.
+            - name: tracing.enabled
+              value: '{{ index .metadata.labels "uber-lite/tracing" | default "false" }}'
       destination:
         server: '{{ .server }}'
         namespace: uber-lite

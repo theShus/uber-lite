@@ -4,7 +4,19 @@ metadata:
   name: {{ include "microservice.name" . }}
   labels:
     {{- include "microservice.labels" . | nindent 4 }}
+{{- /* env, plus the tracing settings when tracing is on (19.8). Those win over env: one source of truth.
+       deepCopy: `set` changes the dict it's given, and .Values.env must stay untouched for later templates. */}}
+{{- $data := deepCopy .Values.env }}
+{{- if .Values.tracing.enabled }}
+{{- $_ := set $data "OTEL_EXPORTER_OTLP_ENDPOINT" (required "tracing.endpoint is required" .Values.tracing.endpoint) }}
+{{- $_ := set $data "OTEL_SERVICE_NAME" (include "microservice.name" .) }}
+{{- $_ := set $data "OTEL_TRACES_SAMPLER" "parentbased_traceidratio" }}
+{{- $_ := set $data "OTEL_TRACES_SAMPLER_ARG" .Values.tracing.sampleRatio }}
+{{- with .Values.tracing.captureRequestHeaders }}
+{{- $_ := set $data "OTEL_INSTRUMENTATION_HTTP_CAPTURE_HEADERS_SERVER_REQUEST" . }}
+{{- end }}
+{{- end }}
 data:
-  {{- range $key, $value := .Values.env }}
+  {{- range $key, $value := $data }}
   {{ $key }}: {{ $value | toString | quote }}
   {{- end }}

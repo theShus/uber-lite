@@ -1,0 +1,33 @@
+# templates/servicemonitor.yaml for rider-api (prod). Documentation only, see README.md.
+# <- metrics.serviceMonitor (on by default). The Prometheus Operator turns it into a scrape job:
+# every Ready endpoint of the selected Service, GET /metrics every 30 s. Series get job="rider-api" (the Service name).
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: rider-api
+  labels:
+    app.kubernetes.io/name: rider-api
+    app.kubernetes.io/instance: rider-api
+    app.kubernetes.io/version: "0.1.0"
+    app.kubernetes.io/part-of: uber-lite
+    app.kubernetes.io/managed-by: Helm
+    helm.sh/chart: microservice-0.8.0
+spec:
+  selector:                          # selects SERVICES (not pods) in this namespace
+    matchLabels:
+      app.kubernetes.io/name: rider-api
+      app.kubernetes.io/instance: rider-api
+    matchExpressions:
+      # pricing also has a headless Service with the same labels and an http port:
+      # selecting both would scrape every pod twice and double every sum(rate(...))
+      - {key: uber-lite/headless, operator: DoesNotExist}
+  endpoints:
+    - port: http                     # the Service's port NAME, not a number
+      path: /metrics
+      interval: 30s                  # <- metrics.serviceMonitor.interval
+      relabelings:
+        # a constant label on every series from this target: alerts route by owner (19.5)
+        - targetLabel: team
+          replacement: "rides"       # <- team
+  # a scrape returning more samples fails, and only this target goes down (cardinality guard)
+  sampleLimit: 5000                  # <- metrics.serviceMonitor.sampleLimit

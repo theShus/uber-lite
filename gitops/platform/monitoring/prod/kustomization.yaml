@@ -4,3 +4,4 @@ resources:
   - ../base
   - grafana-admin-secret.yaml
   - grafana-datasource-loki.yaml
+  - grafana-datasource-tempo.yaml

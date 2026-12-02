@@ -1,0 +1,51 @@
+# Tempo as a Grafana data source, prod only, picked up by the datasource sidecar (like Loki's).
+# The links between the three signals (19.8 §5):
+#   trace -> logs     tracesToLogsV2: a span's "Logs for this span" asks Loki for its service's lines with the same trace_id
+#   trace -> metrics  tracesToMetrics: a span's "Related metrics" opens its service's RED queries in Prometheus
+#   log -> trace      the derived field in grafana-datasource-loki.yaml
+# Provisioning files expand $VAR, so Grafana's own ${...} macros are written $${...}.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: grafana-datasource-tempo
+  labels:
+    grafana_datasource: "1"
+    app.kubernetes.io/name: grafana
+    app.kubernetes.io/part-of: monitoring
+data:
+  tempo.yaml: |
+    apiVersion: 1
+    datasources:
+      - name: Tempo
+        uid: tempo                # fixed: Loki's derived field points here by uid
+        type: tempo
+        access: proxy
+        url: http://tempo.monitoring.svc:3200
+        jsonData:
+          tracesToLogsV2:           # <--- TRACES TO LOGS
+            datasourceUid: loki
+            spanStartTimeShift: -5m   # logs written just before/after the span (clock skew, async work)
+            spanEndTimeShift: 5m
+            # span attribute -> Loki label: service.name="rider-api" becomes {service_name="rider-api", namespace="uber-lite"}
+            tags:
+              - {key: service.name, value: service_name}
+              - {key: k8s.namespace.name, value: namespace}
+            customQuery: true
+            query: '{$${__tags}} | trace_id="$${__trace.traceId}"'
+
+          tracesToMetrics:            # <-- TRACES TO METRICS
+            datasourceUid: prometheus   # kube-prometheus-stack's own data source uid
+            spanStartTimeShift: -10m
+            spanEndTimeShift: 10m
+            # service.name becomes the job label the ServiceMonitor gives every series (job="rider-api")
+            tags:
+              - {key: service.name, value: job}
+            queries:
+              - name: Request rate
+                query: 'sum by (route) (rate(http_requests_total{$$__tags}[5m]))'
+              - name: Error rate (5xx)
+                query: 'sum by (route) (rate(http_requests_total{$$__tags, status=~"5.."}[5m]))'
+              - name: p95 latency
+                query: 'histogram_quantile(0.95, sum by (le, route) (rate(http_request_duration_seconds_bucket{$$__tags}[5m])))'
+          nodeGraph:
+            enabled: true             # the trace's services as a graph, next to the timeline

@@ -1,0 +1,20 @@
+# templates/pdb.yaml for rider-api (prod). Documentation only, see README.md.
+# Limits VOLUNTARY evictions (node drain, Karpenter consolidation): at most one rider-api pod down at a time.
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: rider-api
+  labels:
+    app.kubernetes.io/name: rider-api
+    app.kubernetes.io/instance: rider-api
+    app.kubernetes.io/version: "0.1.0"
+    app.kubernetes.io/part-of: uber-lite
+    app.kubernetes.io/managed-by: Helm
+    helm.sh/chart: microservice-0.8.0
+spec:
+  maxUnavailable: 1                          # <- pdb.maxUnavailable
+  unhealthyPodEvictionPolicy: AlwaysAllow    # a crash-looping pod never blocks a drain
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: rider-api
+      app.kubernetes.io/instance: rider-api

@@ -1,0 +1,145 @@
+# templates/prometheusrule.yaml for rider-api (prod), in full. Documentation only, see README.md.
+# (../prometheus-rule.yaml is the abridged version with comments.)
+# <- slos: two SLOs, so two groups. Each group = 4 recording rules (the bad-event ratio over 5m/30m/1h/6h)
+# + 2 burn-rate alerts (fast: 1h AND 5m above 14.4x, page; slow: 6h AND 30m above 6x).
+# errors+total SLI (availability): bad / all, with "or ... * 0" so a quiet minute gives 0, not "no data".
+# good+total SLI (latency): 1 - good / all.
+# {{ $value }} below is Prometheus alert templating, not Helm: the chart writes it inside a string literal, so Helm prints it as is.
+# yamllint disable rule:line-length
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: rider-api-slos
+  labels:
+    app.kubernetes.io/name: rider-api
+    app.kubernetes.io/instance: rider-api
+    app.kubernetes.io/version: "0.1.0"
+    app.kubernetes.io/part-of: uber-lite
+    app.kubernetes.io/managed-by: Helm
+    helm.sh/chart: microservice-0.8.0
+spec:
+  groups:
+    - name: rider-api-rides-availability
+      rules:
+        - record: slo:sli_error:ratio_rate5m
+          expr: |-
+            (sum by (namespace, job, team) (rate(http_requests_total{job="rider-api", method="POST", route="/rides", status=~"5.."}[5m]))
+              or sum by (namespace, job, team) (rate(http_requests_total{job="rider-api", method="POST", route="/rides"}[5m])) * 0)
+            / sum by (namespace, job, team) (rate(http_requests_total{job="rider-api", method="POST", route="/rides"}[5m]))
+          labels:
+            slo: rides-availability
+        - record: slo:sli_error:ratio_rate30m
+          expr: |-
+            (sum by (namespace, job, team) (rate(http_requests_total{job="rider-api", method="POST", route="/rides", status=~"5.."}[30m]))
+              or sum by (namespace, job, team) (rate(http_requests_total{job="rider-api", method="POST", route="/rides"}[30m])) * 0)
+            / sum by (namespace, job, team) (rate(http_requests_total{job="rider-api", method="POST", route="/rides"}[30m]))
+          labels:
+            slo: rides-availability
+        - record: slo:sli_error:ratio_rate1h
+          expr: |-
+            (sum by (namespace, job, team) (rate(http_requests_total{job="rider-api", method="POST", route="/rides", status=~"5.."}[1h]))
+              or sum by (namespace, job, team) (rate(http_requests_total{job="rider-api", method="POST", route="/rides"}[1h])) * 0)
+            / sum by (namespace, job, team) (rate(http_requests_total{job="rider-api", method="POST", route="/rides"}[1h]))
+          labels:
+            slo: rides-availability
+        - record: slo:sli_error:ratio_rate6h
+          expr: |-
+            (sum by (namespace, job, team) (rate(http_requests_total{job="rider-api", method="POST", route="/rides", status=~"5.."}[6h]))
+              or sum by (namespace, job, team) (rate(http_requests_total{job="rider-api", method="POST", route="/rides"}[6h])) * 0)
+            / sum by (namespace, job, team) (rate(http_requests_total{job="rider-api", method="POST", route="/rides"}[6h]))
+          labels:
+            slo: rides-availability
+        - alert: ErrorBudgetBurn # naslov u teams app
+          expr: |-
+            slo:sli_error:ratio_rate1h{job="rider-api", slo="rides-availability"} > (14.4 * (1 - 99.5 / 100))
+            and
+            slo:sli_error:ratio_rate5m{job="rider-api", slo="rides-availability"} > (14.4 * (1 - 99.5 / 100))
+          for: 2m
+          labels:
+            severity: critical
+            team: rides
+            slo: rides-availability
+            long: 1h
+            short: 5m
+          annotations:
+            summary: "rider-api is burning its rides-availability error budget 14.4x too fast"
+            description: "POST /rides answers without a 5xx. Bad events over the last 1h: {{ $value | humanizePercentage }}; the objective is 99.5%. At this rate the 30-day budget lasts about 2 days."
+        - alert: ErrorBudgetBurn # naslov u teams app
+          expr: |-
+            slo:sli_error:ratio_rate6h{job="rider-api", slo="rides-availability"} > (6 * (1 - 99.5 / 100))
+            and
+            slo:sli_error:ratio_rate30m{job="rider-api", slo="rides-availability"} > (6 * (1 - 99.5 / 100))
+          for: 15m
+          labels:
+            severity: critical
+            team: rides
+            slo: rides-availability
+            long: 6h
+            short: 30m
+          annotations:
+            summary: "rider-api is burning its rides-availability error budget 6x too fast"
+            description: "POST /rides answers without a 5xx. Bad events over the last 6h: {{ $value | humanizePercentage }}; the objective is 99.5%. At this rate the 30-day budget lasts about 5 days."
+    - name: rider-api-rides-latency
+      rules:
+        - record: slo:sli_error:ratio_rate5m
+          expr: |-
+            1 - (
+              sum by (namespace, job, team) (rate(http_request_duration_seconds_bucket{job="rider-api", method="POST", route="/rides", le="0.5"}[5m]))
+            / sum by (namespace, job, team) (rate(http_request_duration_seconds_count{job="rider-api", method="POST", route="/rides"}[5m]))
+            )
+          labels:
+            slo: rides-latency
+        - record: slo:sli_error:ratio_rate30m
+          expr: |-
+            1 - (
+              sum by (namespace, job, team) (rate(http_request_duration_seconds_bucket{job="rider-api", method="POST", route="/rides", le="0.5"}[30m]))
+            / sum by (namespace, job, team) (rate(http_request_duration_seconds_count{job="rider-api", method="POST", route="/rides"}[30m]))
+            )
+          labels:
+            slo: rides-latency
+        - record: slo:sli_error:ratio_rate1h
+          expr: |-
+            1 - (
+              sum by (namespace, job, team) (rate(http_request_duration_seconds_bucket{job="rider-api", method="POST", route="/rides", le="0.5"}[1h]))
+            / sum by (namespace, job, team) (rate(http_request_duration_seconds_count{job="rider-api", method="POST", route="/rides"}[1h]))
+            )
+          labels:
+            slo: rides-latency
+        - record: slo:sli_error:ratio_rate6h
+          expr: |-
+            1 - (
+              sum by (namespace, job, team) (rate(http_request_duration_seconds_bucket{job="rider-api", method="POST", route="/rides", le="0.5"}[6h]))
+            / sum by (namespace, job, team) (rate(http_request_duration_seconds_count{job="rider-api", method="POST", route="/rides"}[6h]))
+            )
+          labels:
+            slo: rides-latency
+        - alert: ErrorBudgetBurn # naslov u teams app
+          expr: |-
+            slo:sli_error:ratio_rate1h{job="rider-api", slo="rides-latency"} > (14.4 * (1 - 99 / 100))
+            and
+            slo:sli_error:ratio_rate5m{job="rider-api", slo="rides-latency"} > (14.4 * (1 - 99 / 100))
+          for: 2m
+          labels:
+            severity: critical
+            team: rides
+            slo: rides-latency
+            long: 1h
+            short: 5m
+          annotations:
+            summary: "rider-api is burning its rides-latency error budget 14.4x too fast"
+            description: "POST /rides answers within 0.5 s. Bad events over the last 1h: {{ $value | humanizePercentage }}; the objective is 99%. At this rate the 30-day budget lasts about 2 days."
+        - alert: ErrorBudgetBurn # naslov u teams app
+          expr: |-
+            slo:sli_error:ratio_rate6h{job="rider-api", slo="rides-latency"} > (6 * (1 - 99 / 100))
+            and
+            slo:sli_error:ratio_rate30m{job="rider-api", slo="rides-latency"} > (6 * (1 - 99 / 100))
+          for: 15m
+          labels:
+            severity: critical
+            team: rides
+            slo: rides-latency
+            long: 6h
+            short: 30m
+          annotations:
+            summary: "rider-api is burning its rides-latency error budget 6x too fast"
+            description: "POST /rides answers within 0.5 s. Bad events over the last 6h: {{ $value | humanizePercentage }}; the objective is 99%. At this rate the 30-day budget lasts about 5 days."

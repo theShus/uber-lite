@@ -1,0 +1,50 @@
+# templates/migration-networkpolicy.yaml for rider-api (prod). Documentation only, see README.md.
+# <- migration.enabled: true. The migration pod has its own label (rider-api-migrate), so the app's policy
+# doesn't match it, and default-deny would block its DB connection. This one gives it the same egress.
+# A hook too, weight -10: Helm/Argo create it BEFORE the Job (weight 0), so the Job's first connection works.
+# Kept between runs (no hook-succeeded in the delete policy): a policy costs nothing.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: rider-api-migrate
+  labels:
+    app.kubernetes.io/name: rider-api
+    app.kubernetes.io/instance: rider-api
+    app.kubernetes.io/version: "0.1.0"
+    app.kubernetes.io/part-of: uber-lite
+    app.kubernetes.io/managed-by: Helm
+    helm.sh/chart: microservice-0.8.0
+    app.kubernetes.io/component: migration
+  annotations:
+    helm.sh/hook: pre-install,pre-upgrade
+    helm.sh/hook-weight: "-10"
+    helm.sh/hook-delete-policy: before-hook-creation
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: rider-api-migrate    # the Job's pod label
+  policyTypes: [Ingress, Egress]                   # no ingress rules = nothing may connect in
+  egress:                                          # <- networkPolicy.allowTo + extraAllowTo (no collector)
+    - to:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: pricing-service
+      ports:
+        - port: 50051
+          protocol: TCP
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: data
+          podSelector:
+            matchLabels:
+              strimzi.io/cluster: kafka
+      ports:
+        - port: 9092
+          protocol: TCP
+    - to:                                          # the one the migration actually needs: PostgreSQL
+        - ipBlock:
+            cidr: 10.0.200.0/23
+      ports:
+        - port: 5432
+          protocol: TCP

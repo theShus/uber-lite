@@ -1,0 +1,78 @@
+# templates/migration-job.yaml for rider-api (prod). Documentation only, see README.md.
+# <- migration.enabled: true. Runs the schema migration BEFORE the new pods start: a Helm hook, which Argo CD
+# maps to a PreSync hook. If it fails, the sync stops and the old pods keep serving.
+# Same image as the app, another command. Env is written out inline (not envFrom): the ConfigMap is a normal
+# resource, applied AFTER pre-install hooks, so on a first install it doesn't exist yet.
+# No OTEL_* here: a one-shot job's spans aren't worth it.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: rider-api-migrate
+  labels:
+    app.kubernetes.io/name: rider-api
+    app.kubernetes.io/instance: rider-api
+    app.kubernetes.io/version: "0.1.0"
+    app.kubernetes.io/part-of: uber-lite
+    app.kubernetes.io/managed-by: Helm
+    helm.sh/chart: microservice-0.8.0
+    app.kubernetes.io/component: migration
+  annotations:
+    helm.sh/hook: pre-install,pre-upgrade
+    helm.sh/hook-weight: "0"                                       # after the migrate NetworkPolicy (-10)
+    helm.sh/hook-delete-policy: before-hook-creation,hook-succeeded # delete the old Job first; delete on success
+spec:
+  backoffLimit: 2                  # 3 tries in total
+  activeDeadlineSeconds: 300       # a hung migration fails after 5 min instead of blocking the sync forever
+  ttlSecondsAfterFinished: 3600    # a failed Job stays 1 h so you can read its logs
+  template:
+    metadata:
+      labels:                      # NOT the app's labels: the Service, PDB and app NetworkPolicy must not select it
+        app.kubernetes.io/name: rider-api-migrate
+        app.kubernetes.io/part-of: uber-lite
+    spec:
+      restartPolicy: Never         # a failed try = a new pod (backoffLimit counts them), logs kept
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: migrate
+          image: <registry>/uber-lite/rider-api@sha256:59393b8e446cef5373379cb3e96a90c1f5081183af66a7f7a50cf42c744abfee
+          imagePullPolicy: IfNotPresent
+          command:                 # <- migration.command
+            - python
+            - -m
+            - app.migrate
+          env:                     # <- env (as plain values) + secretEnv
+            - name: KAFKA_BOOTSTRAP
+              value: "kafka-kafka-bootstrap.data:9092"
+            - name: LOG_LEVEL
+              value: "INFO"
+            - name: PRICING_ADDR
+              value: "dns:///pricing-service-headless.uber-lite.svc.cluster.local:50051"
+            - name: DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: rider-api-db
+                  key: url
+          resources:
+            limits:
+              memory: 128Mi
+            requests:
+              cpu: 50m
+              memory: 128Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: tmp
+          emptyDir:
+            sizeLimit: 64Mi

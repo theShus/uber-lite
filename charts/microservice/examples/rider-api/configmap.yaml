@@ -1,0 +1,24 @@
+# templates/configmap.yaml for rider-api (prod). Documentation only, see README.md.
+# Every key in `env` becomes a key here (always a quoted string), and the Deployment loads all of it with envFrom.
+# The OTEL_* keys are added by the chart when tracing.enabled is true (prod: ApplicationSet label uber-lite/tracing).
+# Keys come out sorted: Helm ranges over a map in key order.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: rider-api
+  labels:
+    app.kubernetes.io/name: rider-api
+    app.kubernetes.io/instance: rider-api
+    app.kubernetes.io/version: "0.1.0"
+    app.kubernetes.io/part-of: uber-lite
+    app.kubernetes.io/managed-by: Helm
+    helm.sh/chart: microservice-0.8.0
+data:
+  KAFKA_BOOTSTRAP: "kafka-kafka-bootstrap.data:9092"                        # <- values: env.KAFKA_BOOTSTRAP
+  LOG_LEVEL: "INFO"                                                         # <- values: env.LOG_LEVEL
+  OTEL_EXPORTER_OTLP_ENDPOINT: "http://otel-collector.monitoring.svc:4318"  # <- tracing.endpoint (OTLP over HTTP)
+  OTEL_INSTRUMENTATION_HTTP_CAPTURE_HEADERS_SERVER_REQUEST: "x-request-id"  # <- tracing.captureRequestHeaders
+  OTEL_SERVICE_NAME: "rider-api"                                            # <- release name; Tempo's service list
+  OTEL_TRACES_SAMPLER: "parentbased_traceidratio"                           # fixed: follow the parent's decision
+  OTEL_TRACES_SAMPLER_ARG: "1.0"                                            # <- tracing.sampleRatio (new traces only)
+  PRICING_ADDR: "dns:///pricing-service-headless.uber-lite.svc.cluster.local:50051"   # <- values: env.PRICING_ADDR

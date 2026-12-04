@@ -14,7 +14,7 @@ metadata:
     app.kubernetes.io/part-of: uber-lite
 spec:
   replicas: 1
-  roles: [controller, broker]
+  roles: [controller, broker] # borker zapisuje message na disc i pazi se o njima, prima poruke, Controller prati heartbeat brokera ako neki umre zameni se
   storage:
     type: jbod
     volumes:
@@ -30,6 +30,7 @@ spec:
     "-Xms": 512m # java virtual machine heap things
     "-Xmx": 512m
 ---
+# Ovo je blueprint config za ceo kafka cluster, ovde napises sta i kako se on podesava
 apiVersion: kafka.strimzi.io/v1
 kind: Kafka
 metadata:

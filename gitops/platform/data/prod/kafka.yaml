@@ -1,0 +1,40 @@
+# prod's Kafka cluster (20.5): three brokers in three AZs (the pools are in kafka-pools.yaml).
+# Copies of this CR live in data/dev and data/qa (kafka-single.yaml): keep version, metadataVersion,
+# listeners, metricsConfig and kafkaExporter the same in all three. Only replication and rack differ.
+apiVersion: kafka.strimzi.io/v1
+kind: Kafka
+metadata:
+  name: kafka
+  labels:
+    app.kubernetes.io/part-of: uber-lite
+spec:
+  kafka:
+    version: 4.3.1
+    metadataVersion: 4.3-IV0
+    # Rack is a term from phisical data centers, one server rack, here one az is like one rack
+    # Strimzi reads each broker's node label and sets broker.rack to its AZ.
+    # Kafka then places the 3 replicas of a partition in 3 different racks.
+    rack:
+      topologyKey: topology.kubernetes.io/zone # TODO UNDERSTAND THIS TOMORROW
+    listeners:
+      - name: plain
+        port: 9092
+        type: internal
+        tls: false
+    config: # AGAIN GO THROUGHT THESE TOMORROW
+      offsets.topic.replication.factor: 3          # __consumer_offsets: losing it loses every group's position
+      transaction.state.log.replication.factor: 3
+      transaction.state.log.min.isr: 2
+      default.replication.factor: 3                # topics without spec.replicas (all of ours)
+      min.insync.replicas: 2                       # acks=all needs 2 of 3 copies: one broker may be down
+      auto.create.topics.enable: false
+    metricsConfig:
+      type: strimziMetricsReporter
+  entityOperator:
+    topicOperator: {}
+  kafkaExporter:
+    groupRegex: ".*"
+    topicRegex: ".*"
+    resources:
+      requests: {cpu: 10m, memory: 32Mi}
+      limits: {memory: 128Mi}

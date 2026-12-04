@@ -1,0 +1,73 @@
+# prod's Kafka nodes (20.5): three KRaft controllers and three brokers, one of each per AZ.
+# Rack awareness (the Kafka's spec.kafka.rack) only sets broker.rack from the node's zone label; it
+# doesn't spread pods. The topology spread constraints do: at most one pod of a pool per zone more than another.
+apiVersion: kafka.strimzi.io/v1
+kind: KafkaNodePool
+metadata:
+  name: controllers
+  labels:
+    strimzi.io/cluster: kafka
+    app.kubernetes.io/part-of: uber-lite
+spec:
+  replicas: 3 # 3 controllers because we want HA, 1 IS THE MAIN and only he actually does something, but is he dies, we need one of the other two to become the main one.
+  roles: [controller] # why 3 and not 2, becuse we need to "vote" on the next leader, and we need the majority to pick one, and 1 of 2 is not majority. (even if one is dead)
+  storage:
+    type: jbod
+    volumes:
+      - id: 0
+        type: persistent-claim
+        size: 2Gi
+        kraftMetadata: shared
+        deleteClaim: false
+  resources:
+    requests: {cpu: 100m, memory: 512Mi}
+    limits: {memory: 512Mi}
+  jvmOptions:
+    "-Xms": 256m
+    "-Xmx": 256m
+  template:
+    pod:
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: topology.kubernetes.io/zone
+          whenUnsatisfiable: DoNotSchedule
+          labelSelector:
+            matchLabels:
+              strimzi.io/cluster: kafka
+              strimzi.io/pool-name: controllers
+---
+apiVersion: kafka.strimzi.io/v1
+kind: KafkaNodePool
+metadata:
+  name: brokers
+  labels:
+    strimzi.io/cluster: kafka
+    app.kubernetes.io/part-of: uber-lite
+spec:
+  replicas: 3 # one broker for each AZ for HA
+  roles: [broker]
+  storage:
+    type: jbod
+    volumes:
+      - id: 0
+        type: persistent-claim
+        size: 5Gi
+        kraftMetadata: shared          # brokers keep a copy of the metadata log too (as observers) LOOK INTO THIS MORE TOMORROW TODO
+        deleteClaim: false
+  resources:
+    requests: {cpu: 200m, memory: 1Gi}
+    limits: {memory: 1Gi}
+  jvmOptions:
+    "-Xms": 512m
+    "-Xmx": 512m
+  template:
+    pod:
+      topologySpreadConstraints:
+        - maxSkew: 1
+          minDomains: 3                      # count 3 zones even if only 2 have nodes: never double up an AZ
+          topologyKey: topology.kubernetes.io/zone
+          whenUnsatisfiable: DoNotSchedule
+          labelSelector:
+            matchLabels:
+              strimzi.io/cluster: kafka
+              strimzi.io/pool-name: brokers

@@ -85,9 +85,9 @@ module "eks" {
       ami_type       = "AL2023_ARM_64_STANDARD"
       instance_types = var.node_instance_types
       capacity_type  = var.node_capacity_type
-      min_size       = 2
-      max_size       = 3
-      desired_size   = 2
+      min_size       = var.node_count
+      max_size       = var.node_count + 1
+      desired_size   = var.node_count
 
       block_device_mappings = { # hard disc that we are attaching to each node
         root = {

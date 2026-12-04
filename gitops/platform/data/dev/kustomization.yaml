@@ -4,3 +4,4 @@ namespace: data
 resources:
   - ../base
   - postgres.yaml
+  - kafka-single.yaml

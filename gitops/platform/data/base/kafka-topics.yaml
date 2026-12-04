@@ -1,3 +1,6 @@
+# No spec.replicas: each topic takes the broker's default.replication.factor (1 on dev and qa, 3 on prod),
+# so the environment's Kafka CR decides, not the topic.
+
 apiVersion: kafka.strimzi.io/v1
 kind: KafkaTopic
 metadata:
@@ -7,7 +10,6 @@ metadata:
     app.kubernetes.io/part-of: uber-lite
 spec:
   partitions: 12
-  replicas: 1
   config:
     retention.ms: 86400000
 ---
@@ -20,7 +22,6 @@ metadata:
     app.kubernetes.io/part-of: uber-lite
 spec:
   partitions: 6
-  replicas: 1
   config:
     retention.ms: 86400000
 ---
@@ -33,7 +34,6 @@ metadata:
     app.kubernetes.io/part-of: uber-lite
 spec:
   partitions: 6
-  replicas: 1
   config:
     retention.ms: 86400000
 ---
@@ -46,7 +46,6 @@ metadata:
     app.kubernetes.io/part-of: uber-lite
 spec:
   partitions: 6
-  replicas: 1
   config:
     retention.ms: 86400000
 ---
@@ -59,7 +58,6 @@ metadata:
     app.kubernetes.io/part-of: uber-lite
 spec:
   partitions: 3
-  replicas: 1
   config:
     retention.ms: 86400000
 ---
@@ -72,6 +70,5 @@ metadata:
     app.kubernetes.io/part-of: uber-lite
 spec:
   partitions: 6
-  replicas: 1
   config:
     retention.ms: 86400000

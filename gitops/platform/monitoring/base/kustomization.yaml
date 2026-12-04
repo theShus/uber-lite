@@ -3,6 +3,7 @@ kind: Kustomization
 resources:
   - argo-servicemonitor.yaml
   - red-rules.yaml
+  - kafka-rules.yaml
   - fleet-rules.yaml
   - alert-sink.yaml
 configMapGenerator:
@@ -18,6 +19,30 @@ configMapGenerator:
     namespace: monitoring
     files:
       - dashboards/argocd-fleet.json
+    options:
+      labels:
+        grafana_dashboard: "1"
+      disableNameSuffixHash: true
+  - name: dashboard-strimzi-kafka-exporter
+    namespace: monitoring
+    files:
+      - dashboards/strimzi-kafka-exporter.json
+    options:
+      labels:
+        grafana_dashboard: "1"
+      disableNameSuffixHash: true
+  - name: dashboard-strimzi-kraft
+    namespace: monitoring
+    files:
+      - dashboards/strimzi-kraft.json
+    options:
+      labels:
+        grafana_dashboard: "1"
+      disableNameSuffixHash: true
+  - name: dashboard-strimzi-kafka
+    namespace: monitoring
+    files:
+      - dashboards/strimzi-kafka.json
     options:
       labels:
         grafana_dashboard: "1"

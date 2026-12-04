@@ -11,3 +11,7 @@ platform-page   alertname=ArgoCDClusterUnreachable severity=critical team=platfo
 platform-chat   alertname=ArgoCDAppDegraded severity=warning team=platform
 platform-page   alertname=KubeAPIErrorBudgetBurn severity=critical
 platform-chat   alertname=KubePodCrashLooping severity=warning namespace=uber-lite
+drivers-chat    alertname=KafkaConsumerGroupStalled severity=warning team=drivers namespace=data
+rides-chat      alertname=KafkaConsumerLagHigh severity=warning team=rides namespace=data
+platform-page   alertname=KafkaUnderMinIsrPartitions severity=critical team=platform namespace=data
+platform-chat   alertname=KafkaUnderReplicatedPartitions severity=warning team=platform namespace=data

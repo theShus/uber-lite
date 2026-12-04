@@ -1,0 +1,109 @@
+# Kafka (20.2). The cluster's health goes to the platform team. Consumer lag goes to the team that owns
+# the consumer, by convention: consumer group = service = Prometheus job, and each service's targets
+# carry its team (19.2).
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: uber-lite-kafka
+  namespace: monitoring
+  labels:
+    app.kubernetes.io/part-of: uber-lite
+spec:
+  groups:
+    - name: uber-lite-kafka-cluster
+      rules:
+        - alert: KafkaUnderReplicatedPartitions
+          expr: sum by (namespace, strimzi_io_cluster) (kafka_server_replicamanager_underreplicatedpartitions) > 0
+          for: 5m
+          labels:
+            severity: warning
+            team: platform
+          annotations:
+            summary: "{{ $labels.strimzi_io_cluster }} has {{ $value }} under-replicated partition(s)"
+            description: >-
+              Some followers are behind or down. Writes continue while each ISR has at least min.insync.replicas members.
+              The Strimzi Kafka dashboard shows which broker is missing.
+        - alert: KafkaUnderMinIsrPartitions
+          expr: sum by (namespace, strimzi_io_cluster) (kafka_cluster_partition_underminisr) > 0
+          for: 1m
+          labels:
+            severity: critical
+            team: platform
+          annotations:
+            summary: "{{ $labels.strimzi_io_cluster }} has {{ $value }} partition(s) below min.insync.replicas"
+            description: >-
+              Producers with acks=all are refused on these partitions, and nothing new becomes visible to consumers.
+              At least two brokers holding them are down or far behind.
+        - alert: KafkaOfflinePartitions
+          expr: sum by (namespace, strimzi_io_cluster) (kafka_controller_kafkacontroller_offlinepartitionscount) > 0
+          for: 1m
+          labels:
+            severity: critical
+            team: platform
+          annotations:
+            summary: "{{ $labels.strimzi_io_cluster }} has {{ $value }} partition(s) without a leader"
+            description: "No replica can lead these partitions: they accept no reads or writes. Every broker holding them is down."
+        - alert: KafkaActiveControllers
+          expr: sum by (namespace, strimzi_io_cluster) (kafka_controller_kafkacontroller_activecontrollercount) != 1
+          for: 1m
+          labels:
+            severity: critical
+            team: platform
+          annotations:
+            summary: "{{ $labels.strimzi_io_cluster }} has {{ $value }} active controller(s) instead of 1"
+            description: >-
+              Without exactly one active controller, no metadata changes: no leader elections, no new topics.
+              Check the KRaft dashboard and the controllers' logs.
+        - alert: KafkaFencedBrokers
+          expr: max by (namespace, strimzi_io_cluster) (kafka_controller_kafkacontroller_fencedbrokercount) > 0
+          for: 2m
+          labels:
+            severity: warning
+            team: platform
+          annotations:
+            summary: "{{ $labels.strimzi_io_cluster }} has {{ $value }} fenced broker(s)"
+            description: "The controller stopped hearing from these brokers and moved their leaderships away."
+
+    - name: uber-lite-kafka-lag
+      rules:
+        # Per consumer group, from Kafka Exporter's per-partition series.
+        - record: consumergroup:kafka_consumergroup_lag:sum
+          expr: sum by (namespace, strimzi_io_cluster, consumergroup) (kafka_consumergroup_lag)
+        - record: consumergroup:kafka_consumergroup_current_offset:rate5m
+          expr: sum by (namespace, strimzi_io_cluster, consumergroup) (rate(kafka_consumergroup_current_offset[5m]))
+        # Who owns each service. Remembered for a day, so that a consumer scaled to zero (no targets,
+        # so no up series) still has an owner.
+        - record: job_team:up:group1d
+          expr: group by (job, team) (last_over_time(up{namespace="uber-lite", team!=""}[1d]))
+        # Behind and not moving at all: the consumer is down, stuck, or failing every message.
+        - alert: KafkaConsumerGroupStalled
+          expr: |
+            label_replace(
+              consumergroup:kafka_consumergroup_lag:sum > 0
+                and consumergroup:kafka_consumergroup_current_offset:rate5m == 0,
+              "job", "$1", "consumergroup", "(.+)"
+            )
+            * on (job) group_left (team) job_team:up:group1d
+          for: 10m
+          labels:
+            severity: warning
+          annotations:
+            summary: "{{ $labels.consumergroup }} has committed nothing for 10 minutes, with {{ $value }} records waiting"
+            description: "Check that its pods are running, and their logs for processing errors (the consumer retries a failing message forever)."
+        # Moving, but too slowly: at the current rate, catching up would take more than 5 minutes.
+        - alert: KafkaConsumerLagHigh
+          expr: |
+            (
+              label_replace(
+                consumergroup:kafka_consumergroup_lag:sum
+                  / (consumergroup:kafka_consumergroup_current_offset:rate5m > 0),
+                "job", "$1", "consumergroup", "(.+)"
+              ) > 300
+            )
+            * on (job) group_left (team) job_team:up:group1d
+          for: 10m
+          labels:
+            severity: warning
+          annotations:
+            summary: "{{ $labels.consumergroup }} is about {{ $value | humanizeDuration }} behind"
+            description: "Lag divided by the commit rate. More consumers help only up to the partition count (topic 21); otherwise look for slow processing."

@@ -1,3 +1,10 @@
+# Strimzi Operator that brings up the clusetr (creates the kafka controller and borkers) is installed using HelmChart
+
+# KafkaNodePool tels the opertor what do we want it to create, how many brokers, how many replicas ...
+
+# Kafka is the cluster wide config
+
+
 apiVersion: kafka.strimzi.io/v1
 kind: KafkaNodePool
 metadata:
@@ -45,5 +52,13 @@ spec:
       default.replication.factor: 1
       min.insync.replicas: 1
       auto.create.topics.enable: false
+    metricsConfig:
+      type: strimziMetricsReporter  # <-- exposes kafka metrics so prometheus can scrape (it finds pods with PodMonitor)
   entityOperator:
     topicOperator: {}
+  kafkaExporter:    # <--- brings up a pod next to kafka pods to measure consumer lag (also scraped by prometheus)
+    groupRegex: ".*"
+    topicRegex: ".*"
+    resources:
+      requests: {cpu: 10m, memory: 32Mi}
+      limits: {memory: 128Mi}

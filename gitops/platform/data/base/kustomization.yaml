@@ -7,3 +7,4 @@ resources:
   - valkey/service.yaml
   - valkey/statefulset.yaml
   - valkey/networkpolicy.yaml
+  - kafka-podmonitor.yaml

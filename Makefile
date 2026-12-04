@@ -164,3 +164,12 @@ down: guard-env
 
 # these targets are commands, not files: always run them
 .PHONY: guard-env eks-init network-up eks-up up eks-down network-down down data-init data-up data-down argocd-init argocd-up argocd-deregister argocd-down
+
+# ---- traffic (19.8) -----------------------------------------------------------
+# make sim-api MIN=10        simulator through Cloudflare -> tunnel -> Kong (prod only)
+# make sim-internal          simulator straight to the Services (MIN defaults to 5; ENV=dev works too)
+# make sim-stop              delete both simulator Jobs
+# Extra simulator flags: call the script, e.g. tools/sim.sh internal 3 --riders 40 --rush-hour
+MIN ?= 5
+sim-%:
+	ENV=$(ENV) tools/sim.sh $* $(MIN)

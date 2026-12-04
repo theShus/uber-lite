@@ -1,0 +1,114 @@
+# promtool test rules kafka-rules.test.yaml (20.2)
+# tools/check-rules.sh writes kafka.rules.yaml from ../base/kafka-rules.yaml (its .spec) before running this.
+# A series with all its labels can't be wrapped: no line limit here.
+# yamllint disable rule:line-length
+rule_files:
+  - kafka.rules.yaml
+evaluation_interval: 1m
+tests:
+  # location-service scaled to zero: its targets vanish after 3 minutes, its lag grows, nothing is committed.
+  # matching-service is slow: 6000 waiting at 10 per second. trip-service is healthy.
+  - interval: 1m
+    input_series:
+      - series: 'up{namespace="uber-lite", job="location-service", team="drivers", instance="10.244.1.7:8000"}'
+        values: '1x3 _x27'
+      - series: 'kafka_consumergroup_lag{namespace="data", strimzi_io_cluster="kafka", consumergroup="location-service", topic="driver.locations", partition="0"}'
+        values: '0+30x30'
+      - series: 'kafka_consumergroup_lag{namespace="data", strimzi_io_cluster="kafka", consumergroup="location-service", topic="driver.locations", partition="1"}'
+        values: '0+30x30'
+      - series: 'kafka_consumergroup_current_offset{namespace="data", strimzi_io_cluster="kafka", consumergroup="location-service", topic="driver.locations", partition="0"}'
+        values: '500x30'
+      - series: 'kafka_consumergroup_current_offset{namespace="data", strimzi_io_cluster="kafka", consumergroup="location-service", topic="driver.locations", partition="1"}'
+        values: '700x30'
+      - series: 'up{namespace="uber-lite", job="matching-service", team="rides", instance="10.244.1.8:8000"}'
+        values: '1x30'
+      - series: 'kafka_consumergroup_lag{namespace="data", strimzi_io_cluster="kafka", consumergroup="matching-service", topic="ride.requested", partition="0"}'
+        values: '6000x30'
+      - series: 'kafka_consumergroup_current_offset{namespace="data", strimzi_io_cluster="kafka", consumergroup="matching-service", topic="ride.requested", partition="0"}'
+        values: '0+600x30'
+      - series: 'up{namespace="uber-lite", job="trip-service", team="rides", instance="10.244.1.9:8000"}'
+        values: '1x30'
+      - series: 'kafka_consumergroup_lag{namespace="data", strimzi_io_cluster="kafka", consumergroup="trip-service", topic="ride.matched", partition="0"}'
+        values: '10x30'
+      - series: 'kafka_consumergroup_current_offset{namespace="data", strimzi_io_cluster="kafka", consumergroup="trip-service", topic="ride.matched", partition="0"}'
+        values: '0+600x30'
+    promql_expr_test:
+      # the owner is still known after the targets are gone
+      - expr: job_team:up:group1d{job="location-service"}
+        eval_time: 20m
+        exp_samples:
+          - labels: 'job_team:up:group1d{job="location-service", team="drivers"}'
+            value: 1
+    alert_rule_test:
+      # stalled for 7 minutes: pending
+      - eval_time: 8m
+        alertname: KafkaConsumerGroupStalled
+        exp_alerts: []
+      # stalled for 14 minutes: firing, routed to its team; the moving consumers don't fire
+      - eval_time: 15m
+        alertname: KafkaConsumerGroupStalled
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              team: drivers
+              job: location-service
+              consumergroup: location-service
+              namespace: data
+              strimzi_io_cluster: kafka
+            exp_annotations:
+              summary: "location-service has committed nothing for 10 minutes, with 900 records waiting"
+              description: "Check that its pods are running, and their logs for processing errors (the consumer retries a failing message forever)."
+      # 600 s behind, for more than 10 minutes; trip-service is 1 s behind, location-service has no rate
+      - eval_time: 15m
+        alertname: KafkaConsumerLagHigh
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              team: rides
+              job: matching-service
+              consumergroup: matching-service
+              namespace: data
+              strimzi_io_cluster: kafka
+            exp_annotations:
+              summary: "matching-service is about 10m 0s behind"
+              description: "Lag divided by the commit rate. More consumers help only up to the partition count (topic 21); otherwise look for slow processing."
+
+  # The cluster: one broker behind for a while, then a partition below min ISR, and no active controller.
+  - interval: 1m
+    input_series:
+      - series: 'kafka_server_replicamanager_underreplicatedpartitions{namespace="data", strimzi_io_cluster="kafka", kubernetes_pod_name="kafka-brokers-3"}'
+        values: '0x2 4x10'
+      - series: 'kafka_server_replicamanager_underreplicatedpartitions{namespace="data", strimzi_io_cluster="kafka", kubernetes_pod_name="kafka-brokers-4"}'
+        values: '0x12'
+      - series: 'kafka_cluster_partition_underminisr{namespace="data", strimzi_io_cluster="kafka", kubernetes_pod_name="kafka-brokers-3", topic="ride.requested", partition="2"}'
+        values: '0 1x11'
+      - series: 'kafka_controller_kafkacontroller_activecontrollercount{namespace="data", strimzi_io_cluster="kafka", kubernetes_pod_name="kafka-controllers-0"}'
+        values: '1x4 0x8'
+      - series: 'kafka_controller_kafkacontroller_activecontrollercount{namespace="data", strimzi_io_cluster="kafka", kubernetes_pod_name="kafka-controllers-1"}'
+        values: '0x12'
+    alert_rule_test:
+      - eval_time: 9m
+        alertname: KafkaUnderReplicatedPartitions
+        exp_alerts:
+          - exp_labels: {severity: warning, team: platform, namespace: data, strimzi_io_cluster: kafka}
+            exp_annotations:
+              summary: "kafka has 4 under-replicated partition(s)"
+              description: "Some followers are behind or down. Writes continue while each ISR has at least min.insync.replicas members. The Strimzi Kafka dashboard shows which broker is missing."
+      - eval_time: 3m
+        alertname: KafkaUnderMinIsrPartitions
+        exp_alerts:
+          - exp_labels: {severity: critical, team: platform, namespace: data, strimzi_io_cluster: kafka}
+            exp_annotations:
+              summary: "kafka has 1 partition(s) below min.insync.replicas"
+              description: "Producers with acks=all are refused on these partitions, and nothing new becomes visible to consumers. At least two brokers holding them are down or far behind."
+      # one active controller until 4m: no alert; none from 5m: firing a minute later
+      - eval_time: 4m
+        alertname: KafkaActiveControllers
+        exp_alerts: []
+      - eval_time: 7m
+        alertname: KafkaActiveControllers
+        exp_alerts:
+          - exp_labels: {severity: critical, team: platform, namespace: data, strimzi_io_cluster: kafka}
+            exp_annotations:
+              summary: "kafka has 0 active controller(s) instead of 1"
+              description: "Without exactly one active controller, no metadata changes: no leader elections, no new topics. Check the KRaft dashboard and the controllers' logs."

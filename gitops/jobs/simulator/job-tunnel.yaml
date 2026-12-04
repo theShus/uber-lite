@@ -1,0 +1,64 @@
+# The simulator as a real client: through Cloudflare -> tunnel -> cloudflared -> Kong (key-auth, rate limit,
+# request-id, opentelemetry) -> the services. job.yaml goes straight to the Services and skips all of that.
+# Every ride's trace then starts with a `kong` span, and every request carries an X-Request-ID.
+#
+# Run (hub, ~/uber-lite; prod only: dev has no tunnel to api.shus.world):
+#   make sim-api MIN=10       or   tools/sim.sh api 10 [extra simulator flags]
+# The script swaps in the newest ECR image and the duration, then applies this file.
+#
+# Rate limit: rl-drivers allows 30 requests/minute per client IP, and all of this Job's traffic leaves through
+# the one NAT IP (Kong reads it from CF-Connecting-IP). 4 drivers pinging every 10 s = ~24/min, under the limit.
+# Raise --drivers and you get 429s in the "pings" summary: that is the limit working, not a bug.
+# Rides have no rate limit (key-auth only).
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: simulator-tunnel
+  labels: {app.kubernetes.io/name: simulator-tunnel, app.kubernetes.io/part-of: uber-lite}
+spec:
+  backoffLimit: 0                    # a retried simulation doubles the traffic
+  ttlSecondsAfterFinished: 3600      # kept an hour, for the logs
+  template:
+    metadata:
+      labels: {app.kubernetes.io/name: simulator-tunnel, app.kubernetes.io/part-of: uber-lite}
+    spec:
+      restartPolicy: Never
+      automountServiceAccountToken: false
+      securityContext: {runAsNonRoot: true, runAsUser: 10001, runAsGroup: 10001, seccompProfile: {type: RuntimeDefault}}
+      containers:
+        - name: simulator
+          image: simulator:dev
+          imagePullPolicy: IfNotPresent
+          # 4 drivers spread over Berlin cover most pickups within matching's 3/10 km radii (driver TTL is 60 s)
+          args: ["--drivers", "4", "--ping-interval", "10", "--riders", "10", "--duration", "5m"]
+          env:
+            - {name: RIDER_API, value: "https://api.shus.world"}
+            - {name: DRIVER_API, value: "https://api.shus.world"}
+            - name: RIDER_API_KEY          # sent as the apikey header; Kong's key-auth on /rides
+              valueFrom:
+                secretKeyRef: {name: partner-app-key, key: key}
+          resources:
+            requests: {cpu: 100m, memory: 128Mi}
+            limits: {memory: 128Mi}
+          securityContext: {allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: {drop: ["ALL"]}}
+          volumeMounts: [{name: tmp, mountPath: /tmp}]
+      volumes: [{name: tmp, emptyDir: {sizeLimit: 64Mi}}]
+---
+# Egress to the internet on 443 only (Cloudflare's edge), never to anything inside the VPC: the traffic must
+# come back in through the tunnel like a real client's. DNS is allowed for the whole namespace (Stage 1).
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: simulator-tunnel
+  labels: {app.kubernetes.io/name: simulator-tunnel, app.kubernetes.io/part-of: uber-lite}
+spec:
+  podSelector:
+    matchLabels: {app.kubernetes.io/name: simulator-tunnel}
+  policyTypes: [Ingress, Egress]
+  egress:
+    - to:
+        - ipBlock:
+            cidr: 0.0.0.0/0
+            except: [10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16]
+      ports:
+        - {port: 443, protocol: TCP}

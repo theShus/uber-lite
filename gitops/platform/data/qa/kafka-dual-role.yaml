@@ -1,0 +1,65 @@
+# Strimzi Operator that brings up the clusetr (creates the kafka controller and borkers) is installed using HelmChart
+
+# KafkaNodePool tels the opertor what do we want it to create, how many brokers, how many replicas ...
+
+# Kafka is the cluster wide config
+
+
+apiVersion: kafka.strimzi.io/v1
+kind: KafkaNodePool
+metadata:
+  name: dual-role
+  labels:
+    strimzi.io/cluster: kafka
+    app.kubernetes.io/part-of: uber-lite
+spec:
+  replicas: 1
+  roles: [controller, broker] # borker zapisuje message na disc i pazi se o njima, prima poruke, Controller prati heartbeat brokera ako neki umre zameni se
+  storage:
+    type: jbod
+    volumes:
+      - id: 0
+        type: persistent-claim
+        size: 5Gi
+        kraftMetadata: shared
+        deleteClaim: false
+  resources:
+    requests: {cpu: 200m, memory: 1Gi}
+    limits: {memory: 1Gi}
+  jvmOptions:
+    "-Xms": 512m # java virtual machine heap things
+    "-Xmx": 512m
+---
+# Ovo je blueprint config za ceo kafka cluster, ovde napises sta i kako se on podesava
+apiVersion: kafka.strimzi.io/v1
+kind: Kafka
+metadata:
+  name: kafka
+  labels:
+    app.kubernetes.io/part-of: uber-lite
+spec:
+  kafka:
+    version: 4.3.1
+    metadataVersion: 4.3-IV0
+    listeners:
+      - name: plain
+        port: 9092
+        type: internal
+        tls: false
+    config:
+      offsets.topic.replication.factor: 1
+      transaction.state.log.replication.factor: 1
+      transaction.state.log.min.isr: 1
+      default.replication.factor: 1
+      min.insync.replicas: 1
+      auto.create.topics.enable: false
+    metricsConfig:
+      type: strimziMetricsReporter  # <-- exposes kafka metrics so prometheus can scrape (it finds pods with PodMonitor)
+  entityOperator:
+    topicOperator: {}
+  kafkaExporter:    # <--- brings up a pod next to kafka pods to measure consumer lag (also scraped by prometheus)
+    groupRegex: ".*"
+    topicRegex: ".*"
+    resources:
+      requests: {cpu: 10m, memory: 32Mi}
+      limits: {memory: 128Mi}

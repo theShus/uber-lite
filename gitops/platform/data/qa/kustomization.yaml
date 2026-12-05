@@ -1,5 +1,8 @@
-# prod's data services: dev's, minus Postgres (RDS on prod)
+# qa's data services: Valkey and the topics from base, Kafka as dev's single combined node (RF 1).
+# QA tests the services, not Kafka's failover. Postgres is RDS (17), so none here.
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
+namespace: data
 resources:
   - ../base
+  - kafka-dual-role.yaml

@@ -15,3 +15,4 @@ controllerConfig:
     ALBGatewayAPI: false
     NLBGatewayAPI: false
     GatewayListenerSet: false
+enableCertManager: true # dont try and meke the cert manager your self, we do it a wave before this

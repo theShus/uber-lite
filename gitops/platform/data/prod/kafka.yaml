@@ -1,0 +1,42 @@
+# prod's Kafka cluster (20.5): three brokers in three AZs (the pools are in kafka-pools.yaml).
+# Copies of this CR live in data/dev and data/qa (kafka-single.yaml): keep version, metadataVersion,
+# listeners, metricsConfig and kafkaExporter the same in all three. Only replication and rack differ.
+apiVersion: kafka.strimzi.io/v1
+kind: Kafka
+metadata:
+  name: kafka
+  labels:
+    app.kubernetes.io/part-of: uber-lite
+spec:
+  kafka:
+    version: 4.3.1
+    metadataVersion: 4.3-IV0
+    # Rack is a term from phisical data centers, one server rack, here one az is like one rack
+    # Strimzi reads each broker's node label and sets broker.rack to its AZ.
+    # Kafka then places the 3 replicas of a partition in 3 different racks.
+    rack:
+      topologyKey: topology.kubernetes.io/zone # basically says where do i place my rack, in the az
+    listeners:
+      - name: plain
+        port: 9092
+        type: internal
+        tls: false
+    config:
+      offsets.topic.replication.factor: 3 # on how many brokers do you want to store commited offset (__consumer_offset)? We have 3 brokers so on all 3
+      # idempotency tracket, hidden tracker for duplicate and transaction protection, same nuber as the topic replica factor
+      transaction.state.log.replication.factor: 3
+      transaction.state.log.min.isr: 2 # tied to the above number, saying we want 3 but min 2
+      default.replication.factor: 3 # if you dont mention in the topic how many replicas you want, if will take this default replication number
+      min.insync.replicas: 2 # min number of replias that need to write the message befre the producer gets ok ack
+      # dont auto create a new topic if a producer tries to write a topic that is not given in a yaml, so you dont create a typo topic
+      auto.create.topics.enable: false
+    metricsConfig:
+      type: strimziMetricsReporter # <-- exposes kafka metrics so prometheus can scrape (it finds pods with PodMonitor)
+  entityOperator:
+    topicOperator: {}
+  kafkaExporter:  # <--- brings up a pod next to kafkas broker pod to measure consumer lag (also scraped by prometheus)
+    groupRegex: ".*"
+    topicRegex: ".*"
+    resources:
+      requests: {cpu: 10m, memory: 32Mi}
+      limits: {memory: 128Mi}

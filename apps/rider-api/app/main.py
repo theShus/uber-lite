@@ -134,6 +134,7 @@ def create_app(store=None, pricing=None, producer=None, kafka_check=None) -> Fas
             RIDES_REJECTED.labels("database").inc()
             log.error("storing the ride failed", extra={"rider_id": body.rider_id, "error": str(exc)})
             raise HTTPException(503, "database unavailable, try again") from exc
+
         deps["relay"].wake()
         RIDES_REQUESTED.inc()
         log.info(

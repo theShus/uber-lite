@@ -1,5 +1,9 @@
-# prod's data services: dev's, minus Postgres (RDS on prod)
+# prod's data services: Valkey and the topics from base, Kafka as 3 KRaft controllers + 3 brokers,
+# one of each per AZ, with RF 3 and min ISR 2. Postgres is RDS (17), so none here.
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
+namespace: data
 resources:
   - ../base
+  - kafka.yaml
+  - kafka-pools.yaml

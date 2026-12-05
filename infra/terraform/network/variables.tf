@@ -15,7 +15,7 @@ variable "vpc_cidr" {
 
 variable "azs" {
   type    = list(string)
-  default = ["eu-central-1a", "eu-central-1b"]
+  default = ["eu-central-1a", "eu-central-1b", "eu-central-1c"] # 3 zones for the HA
 }
 
 variable "nat_mode" {

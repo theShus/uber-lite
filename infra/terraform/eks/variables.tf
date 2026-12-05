@@ -44,3 +44,14 @@ variable "cluster_admins" {
   description = "name => IAM principal ARN; each gets cluster-admin through an access entry"
   type        = map(string)
 }
+
+# this is so we can have a diff number of Nodes for QA(2) and prod (3)
+variable "node_count" {
+  description = "Nodes in the system node group. prod: 3, one per AZ, so each Kafka broker has a node in its volume's AZ (20.5)."
+  type        = number
+  default     = 2
+  validation {
+    condition     = var.node_count >= 2
+    error_message = "node_count must be at least 2."
+  }
+}

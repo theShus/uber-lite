@@ -121,9 +121,9 @@ components:
       region: "{{ .Values.cluster.region }}"
       vpcId: "{{ .Values.cluster.vpcId }}"
     ignoreDifferences:
-      - kind: Secret
-        name: aws-load-balancer-tls
-        jsonPointers: [/data]
+      # - kind: Secret
+      #   name: aws-load-balancer-tls
+      #   jsonPointers: [/data]
       - group: admissionregistration.k8s.io
         kind: MutatingWebhookConfiguration
         name: aws-load-balancer-webhook

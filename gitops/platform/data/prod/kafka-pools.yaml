@@ -28,8 +28,8 @@ spec:
   template:
     pod:
       topologySpreadConstraints:
-        - maxSkew: 1
-          topologyKey: topology.kubernetes.io/zone
+        - maxSkew: 1 # max one pod diff between zones (so if one dies no need to fully panic)
+          topologyKey: topology.kubernetes.io/zone # balance replicas across zones
           whenUnsatisfiable: DoNotSchedule
           labelSelector:
             matchLabels:

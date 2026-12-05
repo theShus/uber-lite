@@ -5,4 +5,4 @@ kind: Kustomization
 namespace: data
 resources:
   - ../base
-  - kafka-single.yaml
+  - kafka-dual-role.yaml

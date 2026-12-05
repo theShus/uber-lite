@@ -9,8 +9,12 @@ metadata:
     strimzi.io/cluster: kafka
     app.kubernetes.io/part-of: uber-lite
 spec:
-  replicas: 3 # 3 controllers because we want HA, 1 IS THE MAIN and only he actually does something, but is he dies, we need one of the other two to become the main one.
-  roles: [controller] # why 3 and not 2, becuse we need to "vote" on the next leader, and we need the majority to pick one, and 1 of 2 is not majority. (even if one is dead)
+  # 3 controllers because we want HA, 1 IS THE MAIN and only he actually does something,
+  # but is he dies, we need one of the other two to become the main one.
+  replicas: 3
+  # why 3 and not 2, becuse we need to "vote" on the next leader, and we need the majority to pick one,
+  # and 1 of 2 is not majority. (even if one is dead)
+  roles: [controller]
   storage:
     type: jbod
     volumes:

@@ -19,4 +19,11 @@ spec:
         target:
           type: Utilization
           averageUtilization: {{ .Values.autoscaling.targetCPUUtilization }}
+    {{- with .Values.autoscaling.metrics }} # this is used only to add Prometheus RPS utilization, its a for loop cuz less code than an if, just used for driver-api service
+    {{- toYaml . | nindent 4 }}
+    {{- end }}
+  {{- with .Values.autoscaling.behavior }}
+  behavior:
+    {{- toYaml . | nindent 4 }} # behaviour is used to control speed and tempo of scaling
+  {{- end }}
 {{- end }}

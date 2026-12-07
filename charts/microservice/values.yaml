@@ -53,6 +53,11 @@ autoscaling:
   minReplicas: 2
   maxReplicas: 5
   targetCPUUtilization: 70
+  # More HPA metrics, after CPU (autoscaling/v2 MetricSpec items, as written in an HPA). The HPA scales to
+  # the highest proposal of all of them (21.1). Example: requests per second, from Prometheus Adapter (21.2).
+  metrics: []
+  # The HPA's behavior (21.1 §4), as written in an HPA; empty keeps Kubernetes' defaults.
+  behavior: {}
 
 pdb:
   enabled: true

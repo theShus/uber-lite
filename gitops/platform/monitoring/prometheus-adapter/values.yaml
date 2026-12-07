@@ -1,0 +1,24 @@
+# Prometheus Adapter (21.2): serves custom.metrics.k8s.io from Prometheus, for HPAs on per-pod metrics.
+# Custom metrics only: metrics-server keeps metrics.k8s.io, and KEDA owns external.metrics.k8s.io (21.3).
+# With rules.resource and rules.external empty, the chart registers neither of those APIServices.
+prometheus:
+  url: http://kube-prometheus-stack-prometheus.monitoring.svc
+  port: 9090
+rules:
+  default: false                      # the chart's catch-all rules would expose hundreds of metrics
+  custom:
+    # Every service's requests per second, per pod: http_requests_total becomes http_requests_per_second.
+    - seriesQuery: 'http_requests_total{namespace!="",pod!=""}'
+      resources:
+        overrides:                    # which Prometheus labels name which Kubernetes objects
+          namespace: {resource: namespace}
+          pod: {resource: pod}
+      name:
+        matches: "^(.*)_total$"
+        as: "${1}_per_second"
+      metricsQuery: 'sum(rate(<<.Series>>{<<.LabelMatchers>>}[2m])) by (<<.GroupBy>>)'
+metricsRelistInterval: 1m             # how often it rediscovers series (new pods, new metrics)
+logLevel: 2
+resources:
+  requests: {cpu: 20m, memory: 64Mi}
+  limits: {memory: 256Mi}

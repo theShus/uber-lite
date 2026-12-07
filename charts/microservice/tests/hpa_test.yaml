@@ -1,0 +1,64 @@
+suite: hpa
+templates:
+  - hpa.yaml
+release:
+  name: driver-api
+  namespace: uber-lite
+set:
+  image.repository: example/app
+tests:
+  - it: scales on CPU alone by default, with Kubernetes' default behavior
+    asserts:
+      - lengthEqual:
+          path: spec.metrics
+          count: 1
+      - equal:
+          path: spec.metrics[0].resource.target.averageUtilization
+          value: 70
+      - notExists:
+          path: spec.behavior
+
+  - it: adds more metrics after CPU (21.2)
+    set:
+      autoscaling.metrics:
+        - type: Pods
+          pods:
+            metric: {name: http_requests_per_second}
+            target: {type: AverageValue, averageValue: "50"}
+    asserts:
+      - lengthEqual:
+          path: spec.metrics
+          count: 2
+      - equal:
+          path: spec.metrics[0].type
+          value: Resource
+      - equal:
+          path: spec.metrics[1].pods.metric.name
+          value: http_requests_per_second
+      - equal:
+          path: spec.metrics[1].pods.target.averageValue
+          value: "50"
+
+  - it: passes behavior through
+    set:
+      autoscaling.behavior:
+        scaleDown:
+          stabilizationWindowSeconds: 120
+    asserts:
+      - equal:
+          path: spec.behavior.scaleDown.stabilizationWindowSeconds
+          value: 120
+
+  - it: renders nothing when autoscaling is off
+    set:
+      autoscaling.enabled: false
+    asserts:
+      - hasDocuments:
+          count: 0
+
+  - it: refuses a metric without a type
+    set:
+      autoscaling.metrics:
+        - pods: {metric: {name: x}}
+    asserts:
+      - failedTemplate: {}

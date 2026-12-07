@@ -151,7 +151,8 @@ components:
       loki.storage.bucketNames.chunks: "{{ .Values.cluster.logsBucket }}"
       loki.storage.bucketNames.ruler: "{{ .Values.cluster.logsBucket }}"
 
-  tempo:
+  # Tempo (monolithic): distributed tracing backend, Parquet blocks in S3 through Pod Identity (role ul-prod-tempo)
+  tempo: # Grafana Tempo je distributed tracing backend koji čuva tragove (traces) zahteva dok prolaze kroz više mikroservisa
     wave: 2
     envs: [prod]
     namespace: monitoring
@@ -161,7 +162,16 @@ components:
     parameters:
       tempo.storage.trace.s3.bucket: "{{ .Values.cluster.tracesBucket }}"
 
-  otel-collector:
+  # Serves custom.metrics.k8s.io from Prometheus: HPAs on requests per second
+  prometheus-adapter:
+    namespace: monitoring
+    wave: 2                                    # after the stack: it queries its Prometheus
+    envs: [dev, prod]                          # not qa: QA's Prometheus is an agent, with nothing to query
+    chart: {repo: https://prometheus-community.github.io/helm-charts, name: prometheus-adapter, version: 5.3.0}
+    values: [gitops/platform/monitoring/prometheus-adapter/values.yaml]
+
+  # OpenTelemetry Collector: central OTLP pipeline, receives traces from services, batches and exports to Tempo
+  otel-collector: # OpenTelemetry Collector je centralni posrednik (telemetry pipeline) koji stoji između tvojih mikroservisa i backend sistema kao što je Grafana Tempo.
     wave: 3                                    # podiže se tek kada je Tempo zdrav u wave 2
     envs: [prod]
     namespace: monitoring

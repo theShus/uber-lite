@@ -76,6 +76,7 @@ spec:
           selfHeal: true
         syncOptions:
           - RespectIgnoreDifferences=true
+          - SkipDryRunOnMissingResource=true     # ScaledObjects whose CRD KEDA brings in platform wave 1, this would otherwise fail on a fresh cluster.
         retry:
           limit: 10        # QA's services start before QA's platform is ready ~20 min of attempts, not ~5
           backoff:

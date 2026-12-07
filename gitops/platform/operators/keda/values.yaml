@@ -1,0 +1,23 @@
+# (external.metrics.k8s.io for those HPAs) and the admission webhooks (one autoscaler per workload).
+# Lab-sized: the chart's defaults are 100m/100Mi requests with 1 CPU and 1000Mi limits per component.
+resources:
+  operator:
+    requests: {cpu: 50m, memory: 64Mi}
+    limits: {cpu: null, memory: 256Mi}      # null removes the chart's CPU limit (no CPU limits here, 11.4)
+  metricServer:
+    requests: {cpu: 20m, memory: 64Mi}
+    limits: {cpu: null, memory: 256Mi}
+  webhooks:
+    requests: {cpu: 10m, memory: 32Mi}
+    limits: {cpu: null, memory: 128Mi}
+# Its own metrics, for 21.6's break/fix: keda_scaler_errors, metric values, paused objects
+prometheus:
+  operator:
+    enabled: true
+    serviceMonitor: {enabled: true}
+  metricServer:
+    enabled: true
+    serviceMonitor: {enabled: true}
+  webhooks:
+    enabled: true
+    serviceMonitor: {enabled: true}

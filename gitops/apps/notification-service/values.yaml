@@ -10,3 +10,22 @@ networkPolicy:
     - {namespace: data, podLabels: {strimzi.io/cluster: kafka}, port: 9092}
 
 team: rides
+
+# we are adding notif service to kafka because it has low usage at some points of the day, so we bring it to 0 when not needed.
+autoscaling:
+  enabled: false                       # KEDA creates and owns the HPA
+keda:
+  enabled: true
+  minReplicaCount: 0                   # nothing to send, nothing running
+  maxReplicaCount: 3                   # notification.requested has 6 partitions; 3 is plenty for push messages
+  cooldownPeriod: 300                  # 5 minutes without lag before 1 -> 0
+  triggers:
+    - type: kafka
+      metadata:
+        bootstrapServers: kafka-kafka-bootstrap.data:9092
+        consumerGroup: notification-service  # KEDA reads the group's committed offsets: they live in Kafka, not in a pod
+        topic: notification.requested
+        lagThreshold: "10"               # one consumer per 10 notifications waiting
+        activationLagThreshold: "0"      # one waiting notification wakes it up
+        offsetResetPolicy: earliest      # must match the consumer's auto.offset.reset (core/kafka.py)
+        version: "4.3.1"                 # the brokers' version, for KEDA's Kafka client; its default predates Kafka 4

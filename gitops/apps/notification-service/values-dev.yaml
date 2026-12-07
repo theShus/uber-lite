@@ -1,6 +1,6 @@
 # notification-service: dev (kind on the hub)
 image:
   tag: dev
-autoscaling:
-  enabled: false        # one fixed replica on dev; topic 21 scales it with KEDA
-replicas: 1
+# autoscaling:
+#   enabled: false        # one fixed replica on dev; topic 21 scales it with KEDA
+# replicas: 1

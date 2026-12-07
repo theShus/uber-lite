@@ -190,7 +190,9 @@ components:
     values: [gitops/platform/monitoring/prometheus-adapter/values.yaml]
 
   # OpenTelemetry Collector: central OTLP pipeline, receives traces from services, batches and exports to Tempo
-  otel-collector: # OpenTelemetry Collector je centralni posrednik (telemetry pipeline) koji stoji između tvojih mikroservisa i backend sistema kao što je Grafana Tempo.
+  # OpenTelemetry Collector je centralni posrednik (telemetry pipeline) koji stoji između tvojih mikroservisa
+  # i backend sistema kao što je Grafana Tempo.
+  otel-collector:
     wave: 3                                    # podiže se tek kada je Tempo zdrav u wave 2
     envs: [prod]
     namespace: monitoring

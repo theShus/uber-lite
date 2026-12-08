@@ -8,7 +8,7 @@ spec:
   {{- if not .Values.autoscaling.enabled }}
   # replicas: {{ .Values.replicas }} # FIELD PUT IN IF FOR HPA/KEDA
   {{- if not (or .Values.autoscaling.enabled .Values.keda.enabled) }}
-  replicas: {{ .Values.replicas }}
+  replicas: {{ .Values.replicas }} # <-- this is off if we have HPA or KEDA enabled
   {{- end }}
   {{- end }}
   revisionHistoryLimit: 5

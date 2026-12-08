@@ -12,3 +12,29 @@ networkPolicy:
     - {namespace: data, podName: valkey, port: 6379}
 
 team: drivers
+
+# location-service on Kafka lag (21.4), in values.yaml: every cluster runs KEDA.
+autoscaling:
+  enabled: false                       # KEDA creates and owns the HPA now
+keda:
+  enabled: true
+  minReplicaCount: 1                   # always one consumer: the first location of the day isn't late
+  maxReplicaCount: 12                  # driver.locations has 12 partitions: a 13th consumer would idle
+  behavior:
+    scaleUp:
+      stabilizationWindowSeconds: 30   # a lag spike must last 30 s before more consumers join
+      policies:
+        - {type: Pods, value: 2, periodSeconds: 30}    # at most 2 new consumers per 30 s: one rebalance at a time
+    scaleDown:
+      stabilizationWindowSeconds: 300
+      policies:
+        - {type: Pods, value: 1, periodSeconds: 60}    # leave one at a time
+  triggers:
+    - type: kafka
+      metadata:
+        bootstrapServers: kafka-kafka-bootstrap.data:9092
+        consumerGroup: location-service  # the service's group (main.py): KEDA reads its committed offsets
+        topic: driver.locations
+        lagThreshold: "200"              # one consumer per 200 records waiting
+        offsetResetPolicy: earliest      # what the consumers do without an offset (auto.offset.reset)
+        version: "4.3.1"

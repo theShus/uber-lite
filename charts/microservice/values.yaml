@@ -59,6 +59,19 @@ autoscaling:
   # The HPA's behavior (21.1 §4), as written in an HPA; empty keeps Kubernetes' defaults.
   behavior: {}
 
+# KEDA instead of the HPA (21.4): a ScaledObject, from which KEDA creates and owns the HPA (keda-hpa-<name>).
+# Excludes autoscaling.enabled. With either one on, the Deployment leaves the replica count to the autoscaler.
+keda:
+  enabled: false
+  minReplicaCount: 1        # 0: scale to zero while no trigger is active (21.3)
+  maxReplicaCount: 5        # for a Kafka consumer: at most the topic's partition count
+  pollingInterval: 30       # seconds between the operator's trigger checks (activation, 0 <-> 1)
+  cooldownPeriod: 300       # seconds with every trigger inactive before 1 -> 0
+  initialCooldownPeriod: 0  # seconds after creation before the first 1 -> 0
+  behavior: {}              # the HPA's behavior, passed to advanced.horizontalPodAutoscalerConfig.behavior
+  fallback: {}              # e.g. {failureThreshold: 3, replicas: 2}: replicas while a scaler keeps failing
+  triggers: []              # KEDA triggers, as written in a ScaledObject
+
 pdb:
   enabled: true
   maxUnavailable: 1

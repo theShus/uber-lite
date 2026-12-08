@@ -1,0 +1,46 @@
+# templates/scaledobject.yaml for rider-api (prod). Documentation only, see README.md.
+# Hypothetical: rider-api stays on the CPU HPA (autoscaling.enabled). This is what chart 0.10.0 would render
+# if its values set autoscaling.enabled: false and the keda block below (values shown are illustrative).
+# KEDA reads this and creates the HPA itself: keda-hpa-rider-api, with one External metric per trigger
+# (s0-prometheus, s1-cron-…) served by KEDA's metrics server on external.metrics.k8s.io. The HPA takes the max.
+# With keda.enabled the chart writes no hpa.yaml and no replicas: in the Deployment.
+# The real Kafka case (location-service, matching-service, notification-service) is in gitops/apps/*/values.yaml.
+apiVersion: keda.sh/v1alpha1
+kind: ScaledObject
+metadata:
+  name: rider-api
+  labels:
+    app.kubernetes.io/name: rider-api
+    app.kubernetes.io/instance: rider-api
+    app.kubernetes.io/version: "0.1.0"
+    app.kubernetes.io/part-of: uber-lite
+    app.kubernetes.io/managed-by: Helm
+    helm.sh/chart: microservice-0.10.0
+spec:
+  scaleTargetRef:
+    name: rider-api                     # the service's Deployment (kind defaults to Deployment)
+  minReplicaCount: 2                    # <- keda.minReplicaCount: 2 keeps the PDB meaningful, as with the HPA
+  maxReplicaCount: 5                    # <- keda.maxReplicaCount (chart default)
+  pollingInterval: 30                   # <- keda.pollingInterval (chart default): the operator checks the triggers every 30 s
+  cooldownPeriod: 300                   # <- keda.cooldownPeriod (chart default): only used for 1 -> 0, so unused with min 2
+  initialCooldownPeriod: 0              # <- keda.initialCooldownPeriod (chart default)
+  fallback:                             # <- keda.fallback: rendered only when set
+    failureThreshold: 3                 # after 3 failed reads of a trigger (Prometheus down)...
+    replicas: 3                         # ...hold 3 replicas instead of freezing at whatever it had
+  advanced:                             # rendered only when keda.behavior is set
+    horizontalPodAutoscalerConfig:
+      behavior:                         # <- keda.behavior: copied into the HPA KEDA creates
+        scaleDown:
+          stabilizationWindowSeconds: 120   # stateless edge: shed pods faster than the 5-minute default
+  triggers:                             # <- keda.triggers, passed through as written
+    - type: prometheus                  # the KEDA version of 21.2's adapter metric: KEDA queries Prometheus itself
+      metadata:
+        serverAddress: http://kube-prometheus-stack-prometheus.monitoring.svc:9090
+        query: sum(rate(http_requests_total{namespace="uber-lite", job="rider-api"}[2m]))
+        threshold: "20"                 # target per replica: replicas = ceil(total req/s / 20)
+    - type: cron                        # pre-scale before the evening rush, whatever the traffic says yet
+      metadata:
+        timezone: Europe/Belgrade
+        start: "0 17 * * 1-5"           # weekdays 17:00 ...
+        end: "0 20 * * 1-5"             # ... to 20:00
+        desiredReplicas: "4"            # while active, this trigger asks for 4; the HPA takes the max of both

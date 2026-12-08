@@ -3,3 +3,6 @@ image:
 
 autoscaling:
   minReplicas: 1
+
+keda:
+  maxReplicaCount: 6                   # the hub's memory, not the partitions

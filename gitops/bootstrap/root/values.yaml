@@ -133,6 +133,25 @@ components:
         name: aws-load-balancer-webhook
         jqPathExpressions: [".webhooks[]?.clientConfig.caBundle"]
 
+  # KEDA + CRDs: ScaledObject, ScaledJob, TriggerAuthentication (consumers scale on Kafka lag, 21.4)
+  keda:
+    wave: 1                                    # with the operators: the services' ScaledObjects need its CRDs
+    envs: [dev, qa, prod]                      # qa too: the consumers scale the same way everywhere
+    namespace: keda
+    chart: {repo: https://kedacore.github.io/charts, name: keda, version: 2.21.0}
+    values: [gitops/platform/keda/values.yaml]
+    # The operator generates its own certificates and writes their CA into both objects at run time:
+    # the chart leaves the field out, and Argo CD mustn't count it as drift.
+    ignoreDifferences:
+      - group: apiregistration.k8s.io
+        kind: APIService
+        name: v1beta1.external.metrics.k8s.io
+        jsonPointers: [/spec/caBundle]
+      - group: admissionregistration.k8s.io
+        kind: ValidatingWebhookConfiguration
+        name: keda-admission
+        jqPathExpressions: [".webhooks[]?.clientConfig.caBundle"]
+
   # ClusterSecretStore resources connecting ESO to AWS Secrets Manager and Parameter Store
   secret-stores:
     wave: 2
@@ -171,7 +190,9 @@ components:
     values: [gitops/platform/monitoring/prometheus-adapter/values.yaml]
 
   # OpenTelemetry Collector: central OTLP pipeline, receives traces from services, batches and exports to Tempo
-  otel-collector: # OpenTelemetry Collector je centralni posrednik (telemetry pipeline) koji stoji između tvojih mikroservisa i backend sistema kao što je Grafana Tempo.
+  # OpenTelemetry Collector je centralni posrednik (telemetry pipeline) koji stoji između tvojih mikroservisa
+  # i backend sistema kao što je Grafana Tempo.
+  otel-collector:
     wave: 3                                    # podiže se tek kada je Tempo zdrav u wave 2
     envs: [prod]
     namespace: monitoring

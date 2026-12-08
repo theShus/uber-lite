@@ -11,3 +11,29 @@ networkPolicy:
     - {namespace: data, podName: valkey, port: 6379}
 
 team: rides
+
+# matching-service on Kafka lag (21.4), in values.yaml.
+autoscaling:
+  enabled: false
+keda:
+  enabled: true
+  minReplicaCount: 1
+  maxReplicaCount: 6                   # ride.requested has 6 partitions
+  behavior:
+    scaleUp:
+      stabilizationWindowSeconds: 30
+      policies:
+        - {type: Pods, value: 2, periodSeconds: 30}
+    scaleDown:
+      stabilizationWindowSeconds: 300
+      policies:
+        - {type: Pods, value: 1, periodSeconds: 60}
+  triggers:
+    - type: kafka
+      metadata:
+        bootstrapServers: kafka-kafka-bootstrap.data:9092
+        consumerGroup: matching-service
+        topic: ride.requested
+        lagThreshold: "20"               # each ride costs a Valkey search and a produce: fewer per consumer
+        offsetResetPolicy: earliest
+        version: "4.3.1"

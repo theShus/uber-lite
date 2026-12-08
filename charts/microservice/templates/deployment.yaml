@@ -6,7 +6,10 @@ metadata:
     {{- include "microservice.labels" . | nindent 4 }}
 spec:
   {{- if not .Values.autoscaling.enabled }}
+  # replicas: {{ .Values.replicas }} # FIELD PUT IN IF FOR HPA/KEDA
+  {{- if not (or .Values.autoscaling.enabled .Values.keda.enabled) }}
   replicas: {{ .Values.replicas }}
+  {{- end }}
   {{- end }}
   revisionHistoryLimit: 5
   strategy:

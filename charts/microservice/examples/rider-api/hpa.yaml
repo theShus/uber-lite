@@ -31,9 +31,6 @@ spec:
 # Only where Prometheus Adapter runs (dev, prod): on QA the metric can't be read, and an HPA with an
 # unreadable metric still scales up on the others but never scales down.
 
-
-
-
 apiVersion: autoscaling/v2
 kind: HorizontalPodAutoscaler
 metadata:

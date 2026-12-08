@@ -2,3 +2,8 @@
 # image.digest is pinned here: a deploy is a PR (18.5)
 image:
   digest: sha256:bb55348e74e080077997de048ee8d1cb9333bfd8c4bdcb448c133241d56aa7ca
+
+# LAB 21.5 Part C (revert in Part G): at most 50 records/s per consumer (one thread, 20 ms each),
+# so the rush needs more consumers than the topic has partitions.
+env:
+  PROCESSING_DELAY_MS: "20"

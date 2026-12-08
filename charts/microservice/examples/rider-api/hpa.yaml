@@ -25,3 +25,47 @@ spec:
         target:
           type: Utilization
           averageUtilization: 70  # <- autoscaling.targetCPUUtilization
+---
+# The same template with autoscaling.metrics and autoscaling.behavior set (chart 0.9.0+, 21.2).
+# Hypothetical for rider-api (it stays on CPU alone): these are driver-api's values-dev/-prod.yaml.
+# Only where Prometheus Adapter runs (dev, prod): on QA the metric can't be read, and an HPA with an
+# unreadable metric still scales up on the others but never scales down.
+
+
+
+
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: rider-api
+  labels:
+    app.kubernetes.io/name: rider-api
+    app.kubernetes.io/instance: rider-api
+    app.kubernetes.io/version: "0.1.0"
+    app.kubernetes.io/part-of: uber-lite
+    app.kubernetes.io/managed-by: Helm
+    helm.sh/chart: microservice-0.10.0
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: rider-api
+  minReplicas: 2
+  maxReplicas: 5
+  metrics:                        # the HPA computes replicas for each metric and takes the highest
+    - type: Resource              # always rendered: CPU protects against expensive requests
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: 70
+    - type: Pods                  # <- autoscaling.metrics[0], appended after CPU as written (toYaml)
+      pods:                       # Pods = an average per pod, from custom.metrics.k8s.io (Prometheus Adapter)
+        metric:
+          name: http_requests_per_second  # the adapter's rule: http_requests_total -> sum(rate(...[2m])) by (pod)
+        target:
+          type: AverageValue
+          averageValue: "50"      # replicas = ceil(sum of per-pod req/s / 50); a quantity string ("700m" = 0.7)
+  behavior:                       # <- autoscaling.behavior: rendered only when set
+    scaleDown:
+      stabilizationWindowSeconds: 120  # the edge sheds pods after 2 minutes, not the 5-minute default

@@ -1,6 +1,11 @@
-# Prometheus Adapter (21.2): serves custom.metrics.k8s.io from Prometheus, for HPAs on per-pod metrics.
-# Custom metrics only: metrics-server keeps metrics.k8s.io, and KEDA owns external.metrics.k8s.io (21.3).
-# With rules.resource and rules.external empty, the chart registers neither of those APIServices.
+# Pronalaženje serija (seriesQuery): Upravo tako — Adapter u Prometheusu traži sve http_requests_total serije koje imaju popunjene namespace i pod labele.
+
+# Mapiranje objekata (overrides): Mala ispravka smera — ne lepimo nove labele na Prometheus (te labele već postoje u Prometheusu od scrape-ovanja), već Adapteru objašnjavamo da su te obične tekstualne labele iz Prometheusa zapravo pravi Kubernetes objekti (Namespace i Pod). Bez toga Adapter ne bi znao da otvori API putanju /namespaces/<ns>/pods/*/... koju HPA gađa.
+
+# Preimenovanje (name): Tačno — menjamo samo naziv metrike ka Kubernetes svetu iz http_requests_total u http_requests_per_second, jer HPA ne treba sirov brojač koji stalno raste, nego brzinu zahteva.
+
+# Izvršavanje upita (metricsQuery): Prva tri koraka Adapter radi periodično u pozadini samo da bi otkrio koje metrike postoje i registrovao ih na API serveru. Ovaj četvrti korak se izvršava uživo svakih 15 sekundi tek kada HPA zaista pita za vrednost — tada Adapter ubaci imena konkretnih podova tog Deploymenta u metricsQuery šablon, izračuna sum(rate(...[2m])) by (pod) u Prometheusu i vrati dobijeni broj zahteva u sekundi nazad ka HPA-u.
+
 prometheus:
   url: http://kube-prometheus-stack-prometheus.monitoring.svc
   port: 9090
@@ -8,15 +13,15 @@ rules:
   default: false                      # the chart's catch-all rules would expose hundreds of metrics
   custom:
     # Every service's requests per second, per pod: http_requests_total becomes http_requests_per_second.
-    - seriesQuery: 'http_requests_total{namespace!="",pod!=""}'
+    - seriesQuery: 'http_requests_total{namespace!="",pod!=""}' # <-- this says, find requests total with namespace and pod labels
       resources:
         overrides:                    # which Prometheus labels name which Kubernetes objects
-          namespace: {resource: namespace}
+          namespace: {resource: namespace} # this binds prometheus namespace label with kubernetes namespace label
           pod: {resource: pod}
       name:
-        matches: "^(.*)_total$"
+        matches: "^(.*)_total$"  # <-- THIS IS JUST A NAME of our custom metric query resutl that we written bellow.
         as: "${1}_per_second"
-      metricsQuery: 'sum(rate(<<.Series>>{<<.LabelMatchers>>}[2m])) by (<<.GroupBy>>)'
+      metricsQuery: 'sum(rate(<<.Series>>{<<.LabelMatchers>>}[2m])) by (<<.GroupBy>>)' # Izračunava ukupan broj HTTP zahteva u sekundi za svaki pojedinačni pod ciljanog servisa, kako bi HPA imao vrednost za skaliranje:
 metricsRelistInterval: 1m             # how often it rediscovers series (new pods, new metrics)
 logLevel: 2
 resources:

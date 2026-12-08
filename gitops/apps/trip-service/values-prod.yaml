@@ -1,5 +1,5 @@
 networkPolicy:
   extraAllowTo:
-    - {cidr: 10.0.200.0/23, port: 5432} # IP that was set in terraform network, this was we cover all Data Subnets, aka allow to PostgreSQL
+    - {cidr: 10.0.200.0/22, port: 5432} # all data subnets (10.0.200-202.0/24, one per AZ; .203 is free): RDS can land in any of them
 image:
   digest: sha256:904d56f23ed3fc7cb8750f6e2c528b7d3ae9016b74f6d0bdbf1d5930cff90aa3

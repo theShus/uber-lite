@@ -3,7 +3,7 @@ locals {
   tiers = {
     public  = { newbits = 8, first = 0 }   # /24s: 10.0.0.0, 10.0.1.0
     private = { newbits = 3, first = 1 }   # /19s: 10.0.32.0, 10.0.64.0
-    data    = { newbits = 8, first = 200 } # /24s: 10.0.200.0, 10.0.201.0
+    data    = { newbits = 8, first = 200 } # /24s: 10.0.200.0, 10.0.201.0, 10.0.202.0 (services allow 10.0.200.0/22)
   }
 
   # Flatten tiers × AZs into one map: "public-a" => { tier, az, cidr }

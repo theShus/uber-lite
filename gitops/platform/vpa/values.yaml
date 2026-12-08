@@ -1,0 +1,21 @@
+# Vertical Pod Autoscaler 1.8.1 (21.7), dev only: the recommender alone. It watches usage (from metrics-server)
+# and writes recommendations into each VerticalPodAutoscaler's status. Without the updater and the admission
+# controller, nothing ever changes a pod: recommendations to read, not actions.
+recommender:
+  logLevel: 2                                 # the chart defaults to 4: very chatty
+  replicas: 1
+  resources:
+    requests: {cpu: 20m, memory: 64Mi}
+    limits: {memory: 256Mi}
+  extraArgs:
+    - --pod-recommendation-min-memory-mb=32   # the default floor is 250 MB per pod, above most of these services
+  podDisruptionBudget:
+    enabled: false                            # the chart's minAvailable 1 with one replica would block every node drain
+updater:
+  enabled: false
+admissionController:
+  enabled: false
+containerSecurityContext:
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
+  capabilities: {drop: [ALL]}

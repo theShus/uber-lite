@@ -152,6 +152,14 @@ components:
         name: keda-admission
         jqPathExpressions: [".webhooks[]?.clientConfig.caBundle"]
 
+  # Vertical Pod Autoscaler: analyzes CPU/memory usage to recommend or apply right-sized pod requests (recommender, updater, admission-controller)
+  vpa:
+    wave: 1                                    # with the operators: the VerticalPodAutoscalers need its CRDs
+    envs: [dev, prod]                                # recommendations need days of history; prod lives for hours
+    namespace: vpa
+    chart: {repo: https://kubernetes.github.io/autoscaler, name: vertical-pod-autoscaler, version: 0.18.0}
+    values: [gitops/platform/vpa/values.yaml]
+
   # ClusterSecretStore resources connecting ESO to AWS Secrets Manager and Parameter Store
   secret-stores:
     wave: 2

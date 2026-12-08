@@ -139,7 +139,7 @@ components:
     envs: [dev, qa, prod]                      # qa too: the consumers scale the same way everywhere
     namespace: keda
     chart: {repo: https://kedacore.github.io/charts, name: keda, version: 2.21.0}
-    values: [gitops/platform/keda/values.yaml]
+    values: [gitops/platform/operators/keda/values.yaml]
     # The operator generates its own certificates and writes their CA into both objects at run time:
     # the chart leaves the field out, and Argo CD mustn't count it as drift.
     ignoreDifferences:

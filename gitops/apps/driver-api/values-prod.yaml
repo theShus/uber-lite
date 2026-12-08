@@ -2,3 +2,17 @@ route:
   hostnames: ["api.aws.shus.world"]
 image:
   digest: sha256:acb498a23dd6207dcfcca0c2bb45912505c2c3bd60d01c6c3948bc0231576a5e
+
+# driver-api on CPU and requests per second (21.2), as on dev; minReplicas stays values.yaml's 2.
+autoscaling:
+  metrics:
+    - type: Pods
+      pods:
+        metric:
+          name: http_requests_per_second
+        target:
+          type: AverageValue
+          averageValue: "50"          # 50 requests per second per pod
+  behavior:
+    scaleDown:
+      stabilizationWindowSeconds: 120 # the edge sheds pods faster than the 5-minute default

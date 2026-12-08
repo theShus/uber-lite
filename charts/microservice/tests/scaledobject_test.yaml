@@ -1,0 +1,118 @@
+suite: scaledobject
+templates:
+  - scaledobject.yaml
+  - configmap.yaml
+  - deployment.yaml
+  - hpa.yaml
+release:
+  name: location-service
+  namespace: uber-lite
+set:
+  image.repository: example/app
+tests:
+  - it: renders no ScaledObject by default
+    template: scaledobject.yaml
+    asserts:
+      - hasDocuments:
+          count: 0
+
+  - it: scales the service's Deployment on its triggers, with the chart's defaults
+    template: scaledobject.yaml
+    set:
+      autoscaling.enabled: false
+      keda.enabled: true
+      keda.triggers:
+        - type: kafka
+          metadata: {bootstrapServers: "kafka:9092", consumerGroup: location-service, topic: driver.locations, lagThreshold: "200"}
+    asserts:
+      - isKind:
+          of: ScaledObject
+      - equal:
+          path: spec.scaleTargetRef.name
+          value: location-service
+      - equal:
+          path: spec.minReplicaCount
+          value: 1
+      - equal:
+          path: spec.maxReplicaCount
+          value: 5
+      - equal:
+          path: spec.pollingInterval
+          value: 30
+      - equal:
+          path: spec.cooldownPeriod
+          value: 300
+      - equal:
+          path: spec.initialCooldownPeriod
+          value: 0
+      - equal:
+          path: spec.triggers[0].metadata.consumerGroup
+          value: location-service
+      - notExists:
+          path: spec.advanced
+      - notExists:
+          path: spec.fallback
+
+  - it: passes behavior and fallback through
+    template: scaledobject.yaml
+    set:
+      autoscaling.enabled: false
+      keda.enabled: true
+      keda.triggers: [{type: cron, metadata: {timezone: UTC, start: "0 * * * *", end: "5 * * * *", desiredReplicas: "2"}}]
+      keda.behavior:
+        scaleDown: {stabilizationWindowSeconds: 300}
+      keda.fallback: {failureThreshold: 3, replicas: 2}
+    asserts:
+      - equal:
+          path: spec.advanced.horizontalPodAutoscalerConfig.behavior.scaleDown.stabilizationWindowSeconds
+          value: 300
+      - equal:
+          path: spec.fallback.replicas
+          value: 2
+
+  - it: leaves the replica count to KEDA
+    template: deployment.yaml
+    set:
+      autoscaling.enabled: false
+      keda.enabled: true
+      keda.triggers: [{type: cron, metadata: {timezone: UTC, start: "0 * * * *", end: "5 * * * *", desiredReplicas: "2"}}]
+    asserts:
+      - notExists:
+          path: spec.replicas
+
+  - it: renders no HPA of its own when KEDA is on
+    template: hpa.yaml
+    set:
+      autoscaling.enabled: false
+      keda.enabled: true
+      keda.triggers: [{type: cron, metadata: {timezone: UTC, start: "0 * * * *", end: "5 * * * *", desiredReplicas: "2"}}]
+    asserts:
+      - hasDocuments:
+          count: 0
+
+  - it: refuses both autoscalers at once
+    template: scaledobject.yaml
+    set:
+      keda.enabled: true
+      keda.triggers: [{type: cron, metadata: {timezone: UTC, start: "0 * * * *", end: "5 * * * *", desiredReplicas: "2"}}]
+    asserts:
+      - failedTemplate:
+          errorMessage: "keda.enabled and autoscaling.enabled exclude each other: KEDA creates and owns its own HPA (21.4)"
+
+  - it: refuses KEDA without a trigger
+    template: scaledobject.yaml
+    set:
+      autoscaling.enabled: false
+      keda.enabled: true
+    asserts:
+      - failedTemplate:
+          errorMessage: "keda.enabled needs at least one entry in keda.triggers"
+
+  - it: refuses a trigger without metadata
+    template: scaledobject.yaml
+    set:
+      autoscaling.enabled: false
+      keda.enabled: true
+      keda.triggers: [{type: kafka}]
+    asserts:
+      - failedTemplate: {}

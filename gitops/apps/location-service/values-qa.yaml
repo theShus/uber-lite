@@ -5,5 +5,3 @@ image:
   digest: sha256:bb55348e74e080077997de048ee8d1cb9333bfd8c4bdcb448c133241d56aa7ca
 route:
   enabled: false
-autoscaling:
-  minReplicas: 1

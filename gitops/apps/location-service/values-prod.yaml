@@ -6,4 +6,4 @@ image:
 # LAB 21.5 Part C (revert in Part G): at most 50 records/s per consumer (one thread, 20 ms each),
 # so the rush needs more consumers than the topic has partitions.
 env:
-  PROCESSING_DELAY_MS: "20"
+  PROCESSING_DELAY_MS: "100"

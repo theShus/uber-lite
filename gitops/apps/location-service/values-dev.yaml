@@ -1,5 +1,5 @@
 image:
   tag: dev
 
-autoscaling:
-  minReplicas: 1
+keda:
+  maxReplicaCount: 6                   # the hub's memory, not the partitions (12)

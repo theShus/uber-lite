@@ -19,11 +19,13 @@ spec:
         target:
           type: Utilization
           averageUtilization: {{ .Values.autoscaling.targetCPUUtilization }}
-    {{- with .Values.autoscaling.metrics }} # this is used only to add Prometheus RPS utilization, its a for loop cuz less code than an if, just used for driver-api service
+    {{- /* extra metrics after CPU (e.g. driver-api requests per second, 21.2): with skips the block when the list is empty, toYaml prints the whole list */}}
+    {{- with .Values.autoscaling.metrics }}
     {{- toYaml . | nindent 4 }}
     {{- end }}
+  {{- /* behavior: how fast the HPA scales up and down (stabilization windows, policies) */}}
   {{- with .Values.autoscaling.behavior }}
   behavior:
-    {{- toYaml . | nindent 4 }} # behaviour is used to control speed and tempo of scaling
+    {{- toYaml . | nindent 4 }}
   {{- end }}
 {{- end }}

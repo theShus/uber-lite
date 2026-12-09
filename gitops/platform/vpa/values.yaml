@@ -1,4 +1,4 @@
-# Vertical Pod Autoscaler 1.8.1 (21.7), dev only: the recommender alone. It watches usage (from metrics-server)
+# Vertical Pod Autoscaler 1.8.1, the recommender alone. It watches usage (from metrics-server)
 # and writes recommendations into each VerticalPodAutoscaler's status. Without the updater and the admission
 # controller, nothing ever changes a pod: recommendations to read, not actions.
 recommender:
@@ -12,7 +12,7 @@ recommender:
   podDisruptionBudget:
     enabled: false                            # the chart's minAvailable 1 with one replica would block every node drain
 updater:
-  enabled: false
+  enabled: false # <-- this and the one bellow mean, the components that do the Pod change are not installed, so turn the feature off
 admissionController:
   enabled: false
 containerSecurityContext:

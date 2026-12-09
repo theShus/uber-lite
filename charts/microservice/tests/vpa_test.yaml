@@ -1,0 +1,67 @@
+suite: vpa
+templates:
+  - vpa.yaml
+release:
+  name: location-service
+  namespace: uber-lite
+set:
+  image.repository: example/app
+tests:
+  - it: renders no VerticalPodAutoscaler by default
+    asserts:
+      - hasDocuments:
+          count: 0
+
+  - it: recommends CPU and memory for the service's Deployment, changing nothing
+    set:
+      vpa.enabled: true
+    asserts:
+      - isKind:
+          of: VerticalPodAutoscaler
+      - isAPIVersion:
+          of: autoscaling.k8s.io/v1
+      - equal:
+          path: metadata.name
+          value: location-service
+      - equal:
+          path: spec.targetRef
+          value: {apiVersion: apps/v1, kind: Deployment, name: location-service}
+      - equal:
+          path: spec.updatePolicy.updateMode
+          value: "Off"
+      - equal:
+          path: spec.resourcePolicy.containerPolicies[0]
+          value: {containerName: app, controlledResources: [cpu, memory]}
+      - equal:
+          path: metadata.labels["app.kubernetes.io/part-of"]
+          value: uber-lite
+
+  - it: refuses a VPA that changes CPU requests next to the HPA on CPU
+    set:
+      autoscaling.enabled: true
+      vpa.enabled: true
+      vpa.updateMode: InPlaceOrRecreate
+    asserts:
+      - failedTemplate:
+          errorPattern: "must leave CPU alone"
+
+  - it: allows a VPA that changes memory only next to the HPA on CPU
+    set:
+      autoscaling.enabled: true
+      vpa.enabled: true
+      vpa.updateMode: InPlaceOrRecreate
+      vpa.controlledResources: [memory]
+    asserts:
+      - equal:
+          path: spec.resourcePolicy.containerPolicies[0].controlledResources
+          value: [memory]
+      - equal:
+          path: spec.updatePolicy.updateMode
+          value: InPlaceOrRecreate
+
+  - it: rejects the deprecated Auto mode (schema)
+    set:
+      vpa.enabled: true
+      vpa.updateMode: Auto
+    asserts:
+      - failedTemplate: {}

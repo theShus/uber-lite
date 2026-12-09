@@ -1,0 +1,74 @@
+# templates/vpa.yaml for rider-api (dev). Documentation only, see README.md.
+# Unlike the other files here this is the dev render: vpa.enabled is set only in values-dev.yaml, because only dev
+# runs VPA's recommender and has its CRDs (root component vpa, 21.7).
+# The recommender reads usage from metrics.k8s.io (metrics-server) every minute and writes a recommendation into
+# this object's status. updateMode "Off": nothing changes a pod. The numbers go into values.yaml by hand, through Git.
+apiVersion: autoscaling.k8s.io/v1
+kind: VerticalPodAutoscaler
+metadata:
+  name: rider-api
+  labels:
+    app.kubernetes.io/name: rider-api
+    app.kubernetes.io/instance: rider-api
+    app.kubernetes.io/version: "dev"              # the image tag on dev
+    app.kubernetes.io/part-of: uber-lite
+    app.kubernetes.io/managed-by: Helm
+    helm.sh/chart: microservice-0.11.0
+spec:
+  targetRef:                                      # the workload whose pods are measured
+    apiVersion: apps/v1
+    kind: Deployment
+    name: rider-api
+  updatePolicy:
+    updateMode: "Off"                             # <- vpa.updateMode (chart default): recommendations only
+  resourcePolicy:
+    containerPolicies:
+      - containerName: app                        # the Deployment's container (deployment.yaml)
+        controlledResources:                      # <- vpa.controlledResources (chart default)
+          - cpu
+          - memory
+# What the recommender writes after a while (illustrative numbers, read with kubectl get vpa rider-api -o yaml):
+# status:
+#   conditions:
+#     - type: RecommendationProvided
+#       status: "True"
+#   recommendation:
+#     containerRecommendations:
+#       - containerName: app
+#         lowerBound:     {cpu: 15m, memory: 70Mi}   # below this the container is likely starved
+#         target:         {cpu: 25m, memory: 95Mi}   # what to set as requests: p90 of usage + 15% margin
+#         uncappedTarget: {cpu: 25m, memory: 95Mi}   # the target before minAllowed/maxAllowed (none set here)
+#         upperBound:     {cpu: 80m, memory: 160Mi}  # above this it's waste; wide with little history, narrows over days
+---
+
+
+# Hypothetical: what chart 0.11.0 renders with
+#   vpa: {enabled: true, updateMode: InPlaceOrRecreate, controlledResources: [memory]}
+# rider-api keeps its HPA on CPU (autoscaling.enabled), so a VPA that changes pods must leave CPU alone: the HPA's
+# utilization is relative to the CPU request, and the two loops would chase each other (21.7 §2). The chart fails the
+# render for InPlaceOrRecreate with cpu in controlledResources. Memory only is safe: the HPA doesn't look at it.
+apiVersion: autoscaling.k8s.io/v1
+kind: VerticalPodAutoscaler
+metadata:
+  name: rider-api
+  labels:
+    app.kubernetes.io/name: rider-api
+    app.kubernetes.io/instance: rider-api
+    app.kubernetes.io/version: "dev"
+    app.kubernetes.io/part-of: uber-lite
+    app.kubernetes.io/managed-by: Helm
+    helm.sh/chart: microservice-0.11.0
+spec:
+  targetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: rider-api
+  updatePolicy:
+    updateMode: "InPlaceOrRecreate"               # <- vpa.updateMode: resize the running pod; evict only if it can't
+  resourcePolicy:
+    containerPolicies:
+      - containerName: app
+        controlledResources:                      # <- vpa.controlledResources: [memory]
+          - memory
+# Needs the updater (and the admission controller, for new pods), which our values.yaml leaves out:
+# with only the recommender installed, even this object changes nothing.

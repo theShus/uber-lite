@@ -128,6 +128,20 @@
       },
       "additionalProperties": false
     },
+    "vpa": {
+      "type": "object",
+      "properties": {
+        "enabled": {"type": "boolean"},
+        "updateMode": {"enum": ["Off", "Initial", "Recreate", "InPlaceOrRecreate"]},
+        "controlledResources": {
+          "type": "array",
+          "items": {"enum": ["cpu", "memory"]},
+          "minItems": 1,
+          "uniqueItems": true
+        }
+      },
+      "additionalProperties": false
+    },
     "pdb": {
       "type": "object",
       "properties": {

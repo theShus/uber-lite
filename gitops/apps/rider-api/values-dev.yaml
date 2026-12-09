@@ -10,3 +10,6 @@ route:
 networkPolicy:
   extraAllowTo:
     - {namespace: data, podLabels: {cnpg.io/cluster: postgres}, port: 5432}
+
+vpa:
+  enabled: true                  # recommendations only (updateMode Off): VPA's recommender runs on dev (21.7)

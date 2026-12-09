@@ -16,3 +16,6 @@ autoscaling:
   behavior:
     scaleDown:
       stabilizationWindowSeconds: 120 # the edge sheds pods faster than the 5-minute default
+
+vpa:
+  enabled: true                  # recommendations only (updateMode Off); prod lives for a session: a rough first look (21.7)

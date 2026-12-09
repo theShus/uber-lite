@@ -155,7 +155,7 @@ components:
   # Vertical Pod Autoscaler: analyzes CPU/memory usage to recommend or apply right-sized pod requests (recommender, updater, admission-controller)
   vpa:
     wave: 1                                    # with the operators: the VerticalPodAutoscalers need its CRDs
-    envs: [dev, prod]                                # recommendations need days of history; prod lives for hours
+    envs: [dev, prod]                          # prod too: harmless (recommender only), but a session is too short for real numbers
     namespace: vpa
     chart: {repo: https://kubernetes.github.io/autoscaler, name: vertical-pod-autoscaler, version: 0.18.0}
     values: [gitops/platform/vpa/values.yaml]

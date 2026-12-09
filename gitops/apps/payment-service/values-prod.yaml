@@ -3,3 +3,6 @@ networkPolicy:
     - {cidr: 10.0.200.0/22, port: 5432} # all data subnets (10.0.200-202.0/24, one per AZ; .203 is free): RDS can land in any of them
 image:
   digest: sha256:2cb1a368a21571bbd6ebfdc2bab965f0ed612ae1967a3b56cce3fdb2560b9be1
+
+vpa:
+  enabled: true                  # recommendations only (updateMode Off); prod lives for a session: a rough first look (21.7)

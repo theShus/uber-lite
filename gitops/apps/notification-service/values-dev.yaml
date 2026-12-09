@@ -4,3 +4,6 @@ image:
 # autoscaling:
 #   enabled: false        # one fixed replica on dev; topic 21 scales it with KEDA
 # replicas: 1
+
+vpa:
+  enabled: true                  # recommendations only (updateMode Off): VPA's recommender runs on dev (21.7)

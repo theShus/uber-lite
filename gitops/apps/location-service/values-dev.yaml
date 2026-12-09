@@ -3,3 +3,6 @@ image:
 
 keda:
   maxReplicaCount: 6                   # the hub's memory, not the partitions (12)
+
+vpa:
+  enabled: true                  # recommendations only (updateMode Off): VPA's recommender runs on dev (21.7)

@@ -7,3 +7,6 @@ image:
 # so the rush needs more consumers than the topic has partitions.
 env:
   PROCESSING_DELAY_MS: "100"
+
+vpa:
+  enabled: true                  # recommendations only (updateMode Off); prod lives for a session: a rough first look (21.7)

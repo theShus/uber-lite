@@ -1,0 +1,24 @@
+{{- if .Values.vpa.enabled }}
+{{- /* the HPA's CPU utilization is relative to the CPU request: a VPA that changes that request would fight it (21.7 §2) */}}
+{{- if and .Values.autoscaling.enabled (ne .Values.vpa.updateMode "Off") (has "cpu" .Values.vpa.controlledResources) }}
+{{- fail "vpa: next to the HPA on CPU (autoscaling.enabled), a VPA that changes pods must leave CPU alone: controlledResources [memory], or updateMode Off (21.7)" }}
+{{- end }}
+apiVersion: autoscaling.k8s.io/v1
+kind: VerticalPodAutoscaler
+metadata:
+  name: {{ include "microservice.name" . }}
+  labels:
+    {{- include "microservice.labels" . | nindent 4 }}
+spec:
+  targetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: {{ include "microservice.name" . }}
+  updatePolicy:
+    updateMode: {{ .Values.vpa.updateMode | quote }}
+  resourcePolicy:
+    containerPolicies:
+      - containerName: app
+        controlledResources:
+          {{- toYaml .Values.vpa.controlledResources | nindent 10 }}
+{{- end }}

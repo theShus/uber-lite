@@ -7,7 +7,7 @@ controller:
     limits: {memory: 1Gi}                     # its Go runtime keeps itself under 90% of this (MEMORY_LIMIT)
 logLevel: info
 serviceMonitor:
-  enabled: true                               # karpenter_* metrics into Prometheus (no matter the namespace, it will pick up the service monitor wherever it is)
+  enabled: true                               # karpenter_* metrics into Prometheus: it picks up ServiceMonitors in every namespace
 settings:
   batchIdleDuration: 1s                       # the defaults, stated: a batch ends after 1 s without new pending pods,
   batchMaxDuration: 10s                       # or after 10 s at most

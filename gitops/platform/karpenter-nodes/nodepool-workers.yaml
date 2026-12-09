@@ -51,3 +51,7 @@ spec:
     consolidateAfter: 1m                      # short, to see it in a session; production often uses 5-30m
     budgets:
       - nodes: "20%"                          # voluntary disruption: karpetner can manage max 20% of our cluster, so in 5 nodes he can consolidate 1
+      - nodes: "0"                            # the morning rush (22.5): no consolidation while the headroom is up
+        schedule: "30 5 * * 1-5"              # cron in UTC only: 06:30 in Belgrade in winter, 07:30 in summer
+        duration: 3h                          # until 09:30 (winter), when the ScaledObject removes the headroom
+        reasons: [Empty, Underutilized]       # drift and expiry still replace nodes

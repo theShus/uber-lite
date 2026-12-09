@@ -1,0 +1,7 @@
+# Headroom for the workers pool (22.5), prod only. The namespace comes from gitops/platform/namespaces/prod.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - priorityclass.yaml
+  - deployment.yaml
+  - scaledobject.yaml

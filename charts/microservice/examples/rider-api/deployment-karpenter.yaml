@@ -67,9 +67,9 @@ spec:                                      # no `replicas:`: the HPA owns the co
 
       # Karpenter worker pool placement (Helm: nodePool: workers, chart 0.12.0)
       # Both are required: nodeSelector attracts pods to worker nodes; toleration lets them pass the pool taint.
-      nodeSelector:
+      nodeSelector: # THIS TELLS POD THAT IT HAS TO GO ONTO THESE NODES
         pool: workers                              # Matches NodePool template label
-      tolerations:
+      tolerations: # THIS TELLS POD THAT EVEN IF YOU ARE NOT ALLOWED YOU CAN GO HERE
         - key: pool                                # Matches NodePool taint (pool=workers:NoSchedule)
           operator: Equal
           value: workers

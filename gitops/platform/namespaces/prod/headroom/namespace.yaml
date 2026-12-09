@@ -1,0 +1,9 @@
+# Spare room on the workers pool (22.5): placeholder pods that real pods push out. Prod only.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: headroom
+  labels:
+    app.kubernetes.io/part-of: uber-lite
+    pod-security.kubernetes.io/enforce: restricted
+    pod-security.kubernetes.io/warn: restricted

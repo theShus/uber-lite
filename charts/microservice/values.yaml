@@ -88,6 +88,13 @@ serviceAccount:
 topologySpread:
   enabled: true
   zoneWhenUnsatisfiable: ScheduleAnyway
+  # A second, per-node spread (maxSkew 1, ScheduleAnyway). Off since 0.12.0: Karpenter honours preferences
+  # when it launches nodes, and for a hostname spread that means one new node per pod (22.2 §3).
+  hostname: false
+
+# The node pool this service runs on (22.4): a nodeSelector `pool: <name>`, and a toleration for the pool's
+# `pool=<name>:NoSchedule` taint. Empty: any node. The services ApplicationSet sets it per cluster.
+nodePool: ""
 
 # Default-deny i DNS su na nivou namespace-a (Stage 1), ne ovde.
 # Peer: {podName: x} i/ili {podLabels: {...}}, opciono {namespace: y}; ili {cidr: ...}. Uvek port.

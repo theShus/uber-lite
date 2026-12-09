@@ -1,0 +1,67 @@
+suite: scheduling
+templates:
+  - deployment.yaml
+  - configmap.yaml
+set:
+  image.repository: example/app
+tests:
+  - it: runs anywhere by default
+    template: deployment.yaml
+    asserts:
+      - notExists:
+          path: spec.template.spec.nodeSelector
+      - notExists:
+          path: spec.template.spec.tolerations
+
+  - it: pins the pods to a node pool and tolerates its taint
+    template: deployment.yaml
+    set:
+      nodePool: workers
+    asserts:
+      - equal:
+          path: spec.template.spec.nodeSelector
+          value:
+            pool: workers
+      - equal:
+          path: spec.template.spec.tolerations
+          value:
+            - key: pool
+              operator: Equal
+              value: workers
+              effect: NoSchedule
+
+  - it: spreads over zones only, by default
+    template: deployment.yaml
+    asserts:
+      - lengthEqual:
+          path: spec.template.spec.topologySpreadConstraints
+          count: 1
+      - equal:
+          path: spec.template.spec.topologySpreadConstraints[0].topologyKey
+          value: topology.kubernetes.io/zone
+
+  - it: adds the per-node spread when asked
+    template: deployment.yaml
+    set:
+      topologySpread.hostname: true
+    asserts:
+      - lengthEqual:
+          path: spec.template.spec.topologySpreadConstraints
+          count: 2
+      - equal:
+          path: spec.template.spec.topologySpreadConstraints[1].topologyKey
+          value: kubernetes.io/hostname
+
+  - it: tells Cluster Autoscaler that /tmp is scratch space
+    template: deployment.yaml
+    asserts:
+      - equal:
+          path: spec.template.metadata.annotations["cluster-autoscaler.kubernetes.io/safe-to-evict-local-volumes"]
+          value: tmp
+
+  - it: refuses a pool name that isn't a label value
+    template: deployment.yaml
+    set:
+      nodePool: Workers_1
+    asserts:
+      - failedTemplate: {}

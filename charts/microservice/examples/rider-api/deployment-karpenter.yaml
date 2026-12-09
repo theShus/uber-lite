@@ -1,0 +1,139 @@
+# templates/deployment.yaml for rider-api on prod with Karpenter (chart 0.12.0, 22.4). Documentation only, see README.md.
+# Rendered like deployment.yaml, plus `--set nodePool=workers`: on prod and QA the services ApplicationSet sets it
+# from the cluster label uber-lite/node-pool. dev has no label, so there nodePool is "" and that block is absent.
+# Lines marked "0.12.0" are what changed for Karpenter; the rest is the same as deployment.yaml.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: rider-api
+  labels:
+    app.kubernetes.io/name: rider-api
+    app.kubernetes.io/instance: rider-api
+    app.kubernetes.io/version: "0.1.0"
+    app.kubernetes.io/part-of: uber-lite
+    app.kubernetes.io/managed-by: Helm
+    helm.sh/chart: microservice-0.12.0
+spec:                                      # no `replicas:`: the HPA owns the count
+  revisionHistoryLimit: 5
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: rider-api
+      app.kubernetes.io/instance: rider-api
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: rider-api
+        app.kubernetes.io/instance: rider-api
+        app.kubernetes.io/version: "0.1.0"
+        app.kubernetes.io/part-of: uber-lite
+        app.kubernetes.io/managed-by: Helm
+        helm.sh/chart: microservice-0.12.0
+      annotations:
+        checksum/config: b0fb1a344aa5ca49da54be0557d3c0262c5fddf265be447ae95ef71269088365
+        # 0.12.0, fixed in the chart. Cluster Autoscaler won't drain a node whose pods use an emptyDir unless the
+        # volume is named here; /tmp is scratch space, losing it is fine. Karpenter ignores this annotation.
+        cluster-autoscaler.kubernetes.io/safe-to-evict-local-volumes: tmp
+    spec:
+      serviceAccountName: rider-api
+      automountServiceAccountToken: false
+      terminationGracePeriodSeconds: 30
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      # Zone spread (Helm: topologySpread.enabled)
+      # - Domains only include nodes matching nodeSelector (nodeAffinityPolicy: Honor; nodeTaintsPolicy: Ignore),
+      #   so system nodes are never counted as a zone.
+      # - Hostname spread is off (topologySpread.hostname: false): Karpenter honors spread preferences during
+      #   provisioning, so maxSkew: 1 per hostname would launch a separate node for every pod.
+      topologySpreadConstraints:
+        - maxSkew: 1                               # Max pod difference between busiest and emptiest AZ
+          topologyKey: topology.kubernetes.io/zone
+          # Helm: topologySpread.zoneWhenUnsatisfiable
+          # Soft score (never stays Pending); DoNotSchedule acts as a hard filter and forces a node in an empty zone.
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:                           # Pods included in the skew calculation
+            matchLabels:
+              app.kubernetes.io/name: rider-api
+              app.kubernetes.io/instance: rider-api
+          matchLabelKeys: ["pod-template-hash"]    # Scope to active ReplicaSet so rolling updates don't skew counts
+
+      # Karpenter worker pool placement (Helm: nodePool: workers, chart 0.12.0)
+      # Both are required: nodeSelector attracts pods to worker nodes; toleration lets them pass the pool taint.
+      nodeSelector:
+        pool: workers                              # Matches NodePool template label
+      tolerations:
+        - key: pool                                # Matches NodePool taint (pool=workers:NoSchedule)
+          operator: Equal
+          value: workers
+          effect: NoSchedule
+      containers:
+        - name: app
+          image: <registry>/uber-lite/rider-api@sha256:59393b8e446cef5373379cb3e96a90c1f5081183af66a7f7a50cf42c744abfee
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 8080
+          envFrom:
+            - configMapRef:
+                name: rider-api
+          env:
+            - name: DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: rider-api-db
+                  key: url
+            - name: POD_NAME
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.name
+            - name: OTEL_RESOURCE_ATTRIBUTES
+              value: "k8s.pod.name=$(POD_NAME),k8s.namespace.name=uber-lite"
+          resources:                       # Karpenter sizes nodes from these requests (limits don't count)
+            limits:
+              memory: 128Mi
+            requests:
+              cpu: 50m
+              memory: 128Mi
+          startupProbe:
+            failureThreshold: 15
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 2
+          readinessProbe:
+            failureThreshold: 2
+            httpGet:
+              path: /readyz
+              port: http
+            periodSeconds: 5
+          livenessProbe:
+            failureThreshold: 3
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 10
+            timeoutSeconds: 2
+          lifecycle:
+            preStop:
+              sleep:
+                seconds: 5
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: tmp                        # the emptyDir the annotation above names
+          emptyDir:
+            sizeLimit: 64Mi

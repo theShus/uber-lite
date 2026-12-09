@@ -63,6 +63,9 @@ spec:
             # (dev, QA) gets "false": `index` returns "" for a missing label, and the chart schema wants a boolean.
             - name: tracing.enabled
               value: '{{ index .metadata.labels "uber-lite/tracing" | default "false" }}'
+            # per cluster: the Karpenter pool the services run on, "workers" on prod and QA. dev has no label: "" # <--- KARPENTER
+            - name: nodePool
+              value: '{{ index .metadata.labels "uber-lite/node-pool" | default "" }}'
       destination:
         server: '{{ .server }}'
         namespace: uber-lite

@@ -160,6 +160,40 @@ components:
     chart: {repo: https://kubernetes.github.io/autoscaler, name: vertical-pod-autoscaler, version: 0.18.0}
     values: [gitops/platform/vpa/values.yaml]
 
+
+  # Karpenter: adds and removes the services' nodes. We install insta controller chart here
+  karpenter:
+    wave: 1                                    # before anything needs its nodes: the services run only there
+    envs: [qa, prod]
+    namespace: kube-system                     # where its Pod Identity association points; predestroy never deletes it
+    # An OCI registry. No scheme: Argo CD treats a Helm repoURL without one as OCI
+    chart: {repo: public.ecr.aws/karpenter, name: karpenter, version: 1.15.4}
+    values: [gitops/platform/operators/karpenter/values.yaml]
+    parameters:
+      settings.clusterName: "{{ .Values.cluster.name }}"
+      settings.interruptionQueue: "{{ .Values.cluster.name }}-karpenter"   # the eks layer's queue_name
+      controller.env[0].name: AWS_REGION       # without it Karpenter asks IMDS, which pods can't reach (hop limit 1)
+      controller.env[0].value: "{{ .Values.cluster.region }}"
+
+  # Karpenter's NodePool and EC2NodeClass, we create the karpenter node configs here
+  karpenter-nodes:
+    wave: 2                                    # the NodePool and EC2NodeClass CRDs arrive with Karpenter's chart
+    envs: [qa, prod]
+    namespace: default                         # cluster-scoped objects only
+    path: gitops/platform/karpenter-nodes
+    kustomizePatches:
+      - target: {group: karpenter.k8s.aws, version: v1, kind: EC2NodeClass, name: default}
+        patch: |- # we are adjuting the role names so both QA and Prod can run the same files
+          - op: replace
+            path: /spec/role
+            value: "{{ .Values.cluster.name }}-karpenter-node"
+          - op: replace
+            path: /spec/securityGroupSelectorTerms/0/tags/karpenter.sh~1discovery
+            value: "{{ .Values.cluster.name }}"
+          - op: replace
+            path: /spec/tags/env
+            value: "{{ .Values.env }}"
+
   # ClusterSecretStore resources connecting ESO to AWS Secrets Manager and Parameter Store
   secret-stores:
     wave: 2

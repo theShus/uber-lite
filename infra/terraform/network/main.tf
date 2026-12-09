@@ -37,7 +37,9 @@ resource "aws_subnet" "this" {
     { Name = "ul-${var.env}-${each.key}", tier = each.value.tier },
     # Tags the AWS Load Balancer Controller uses to find subnets (topic 16):
     each.value.tier == "public" ? { "kubernetes.io/role/elb" = "1" } : {},
-    each.value.tier == "private" ? { "kubernetes.io/role/internal-elb" = "1" } : {}
+    # each.value.tier == "private" ? { "kubernetes.io/role/internal-elb" = "1" } : {} # old, no karpenter
+    # Karpenter's EC2NodeClass finds the nodes' subnets by this tag, one VPC serves QA and prod, so not a cluster name
+    each.value.tier == "private" ? { "kubernetes.io/role/internal-elb" = "1", "karpenter.sh/discovery" = "uber-lite" } : {}
   )
 }
 

@@ -45,6 +45,8 @@ lb_objects() {
 deletable_pvs() { k get pv -o json | jq '[.items[] | select(.spec.persistentVolumeReclaimPolicy != "Retain")] | length'; }
 # Karpenter's EC2 instances, as NodeClaim objects (0 if Karpenter isn't installed)
 nodeclaims() { k get nodeclaims.karpenter.sh --no-headers 2>/dev/null | wc -l; }
+# Karpenter's EC2NodeClasses: their finalizer deletes the instance profiles and launch templates Karpenter made
+nodeclasses() { k get ec2nodeclasses.karpenter.k8s.aws --no-headers 2>/dev/null | wc -l; }
 
 # 1. Stop GitOps first, or it recreates everything you delete. `make down` has already
 #    uninstalled Argo CD (argocd-down, 18.5); this catches a cluster you take down by hand.
@@ -77,6 +79,11 @@ if k get crd nodepools.karpenter.sh >/dev/null 2>&1; then
   echo "== Karpenter: deleting NodePools"
   k delete nodepools.karpenter.sh --all --wait=false
   wait_for "Karpenter NodeClaims" nodeclaims || exit 1
+  # Then their EC2NodeClasses. Skipped, the instance profiles and launch templates outlive the cluster:
+  # free, but one more set after every session (22.4).
+  echo "== Karpenter: deleting EC2NodeClasses"
+  k delete ec2nodeclasses.karpenter.k8s.aws --all --wait=false
+  wait_for "EC2NodeClasses" nodeclasses || exit 1
 fi
 
 # 5. Volumes that survive on purpose: list them with their EBS volume IDs (// "?" : default if missing)

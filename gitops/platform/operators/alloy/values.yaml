@@ -31,7 +31,8 @@ crds:
 
 controller:
   type: daemonset                     # one pod per node: each reads only its own node's /var/log/pods
-  # no tolerations: EKS has no control-plane nodes, and the managed nodes carry no taints
+  tolerations:
+    - operator: Exists  # this tells allow to give karpenters nodes agents for alloy, Karpenter's pool=workers included
   volumes:
     extra:
       - name: alloy-data

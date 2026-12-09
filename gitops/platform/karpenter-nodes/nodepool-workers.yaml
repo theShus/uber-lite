@@ -1,0 +1,53 @@
+# The services' nodes (22.4): Spot first, both architectures, small sizes, many families.
+apiVersion: karpenter.sh/v1
+kind: NodePool
+metadata:
+  name: workers
+  labels:
+    app.kubernetes.io/part-of: uber-lite
+    app.kubernetes.io/component: nodes
+spec:
+  template:
+    metadata:
+      labels:
+        pool: workers   # a LABEL on every node of this pool: the chart's nodeSelector (pool: workers) points pods here. The taint is below
+    spec:
+      nodeClassRef:
+        group: karpenter.k8s.aws # ec2nodeclass-default.yaml nexto to this file
+        kind: EC2NodeClass
+        name: default
+      taints:
+        - key: pool                           # only pods that ask for this pool; the platform stays on the system nodes
+          value: workers
+          effect: NoSchedule
+      requirements:
+        - key: karpenter.sh/capacity-type
+          operator: In
+          values: ["spot", "on-demand"]       # Spot when it's offered, on-demand when it isn't (22.2 §2)
+        - key: kubernetes.io/arch
+          operator: In
+          values: ["arm64", "amd64"]          # the images are multi-arch (13.4)
+        - key: kubernetes.io/os
+          operator: In
+          values: ["linux"]
+        - key: karpenter.k8s.aws/instance-category # c - compute optimized, m - general purpose, r - memory optimized
+          operator: In
+          values: ["c", "m", "r"]             # no burstable t types: their CPU credits run out under load
+        - key: karpenter.k8s.aws/instance-generation
+          operator: Gt
+          values: ["5"]
+        - key: karpenter.k8s.aws/instance-cpu # how many cores
+          operator: In
+          values: ["2", "4"]                  # small nodes: a rush hour adds several, and consolidation has work to do
+        - key: karpenter.k8s.aws/instance-family
+          operator: Exists
+          minValues: 5    #m7g                # at least five families in every launch: Spot diversification (22.3)
+      expireAfter: 168h                       # a week; nodes here rarely outlive a session
+      terminationGracePeriod: 10m             # an upper bound on any drain
+  limits:
+    cpu: "16"                                 # the pool's ceiling: eight 2-vCPU nodes
+  disruption:
+    consolidationPolicy: WhenEmptyOrUnderutilized
+    consolidateAfter: 1m                      # short, to see it in a session; production often uses 5-30m
+    budgets:
+      - nodes: "20%"                          # voluntary disruption: karpetner can manage max 20% of our cluster, so in 5 nodes he can consolidate 1

@@ -28,6 +28,7 @@ helm template rider-api charts/microservice -n uber-lite \
 | [serviceaccount.yaml](serviceaccount.yaml) | serviceaccount.yaml | always |
 | [configmap.yaml](configmap.yaml) | configmap.yaml | always (`env` + tracing) |
 | [deployment.yaml](deployment.yaml) | deployment.yaml | always |
+| [deployment-karpenter.yaml](deployment-karpenter.yaml) | deployment.yaml | chart 0.12.0 with `nodePool: workers` (prod and QA, 22.4): zone spread only, nodeSelector + toleration for the Karpenter pool |
 | [service.yaml](service.yaml) | service.yaml | always |
 | [hpa.yaml](hpa.yaml) | hpa.yaml | `autoscaling.enabled` (default true); a second document adds `autoscaling.metrics` (requests per second, Prometheus Adapter) and `behavior`, as driver-api does |
 | [pdb.yaml](pdb.yaml) | pdb.yaml | `pdb.enabled` (default true) |

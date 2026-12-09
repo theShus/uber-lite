@@ -1,0 +1,6 @@
+# Karpenter's nodes (22.4): what may be launched, and how. The root chart patches the per-cluster names.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ec2nodeclass-default.yaml
+  - nodepool-workers.yaml

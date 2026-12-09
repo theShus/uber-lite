@@ -1,0 +1,15 @@
+# Karpenter 1.15.4 (22.4), on prod and QA. The cluster's name, the interruption queue and the region come
+# from the root chart (the GitOps bridge); everything else is here.
+replicas: 2                                   # the chart's default: one leader, one standby (leader election)
+controller:
+  resources:
+    requests: {cpu: 200m, memory: 512Mi}      # the docs' install uses 1 CPU / 1 GiB: sized for big clusters
+    limits: {memory: 1Gi}                     # its Go runtime keeps itself under 90% of this (MEMORY_LIMIT)
+logLevel: info
+serviceMonitor:
+  enabled: true                               # karpenter_* metrics into Prometheus: it picks up ServiceMonitors in every namespace
+settings:
+  batchIdleDuration: 1s                       # the defaults, stated: a batch ends after 1 s without new pending pods,
+  batchMaxDuration: 10s                       # or after 10 s at most
+  featureGates:
+    spotToSpotConsolidation: false            # the default: Spot nodes are consolidated by deletion only (22.2 §4)

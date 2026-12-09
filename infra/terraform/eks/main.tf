@@ -80,7 +80,10 @@ module "eks" {
     }
   }
 
-  eks_managed_node_groups = {
+  # Karpenter finds the security group for its nodes by this tag (set right here, value ul-prod/ul-qa). The subnets have their own tag in network/main.tf (value uber-lite)
+  node_security_group_tags = { "karpenter.sh/discovery" = local.name }
+
+  eks_managed_node_groups = { # config for what nodes should it create, inputs from variables.tf
     system = {
       ami_type       = "AL2023_ARM_64_STANDARD"
       instance_types = var.node_instance_types
@@ -100,6 +103,10 @@ module "eks" {
           }
         }
       }
+
+
+      #The AWS Instance Metadata Service (IMDS) is an endpoint reachable ONLY FROM INSICE an Amazon EC2 instance (at http://169.254.169.254 or IPv6 fd00:ec2::254)
+      #that gives running applications details about the instance and temporary IAM role credentials.
 
       # This is for setting up how we contact IMDS.
       # IMDS is a aws managed Meta Data Service that gives aws objects metadata, network data, IPs, privs, who they are ...

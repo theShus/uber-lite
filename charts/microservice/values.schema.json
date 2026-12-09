@@ -171,9 +171,14 @@
       "type": "object",
       "properties": {
         "enabled": {"type": "boolean"},
-        "zoneWhenUnsatisfiable": {"enum": ["DoNotSchedule", "ScheduleAnyway"]}
+        "zoneWhenUnsatisfiable": {"enum": ["DoNotSchedule", "ScheduleAnyway"]},
+        "hostname": {"type": "boolean"}
       },
       "additionalProperties": false
+    },
+    "nodePool": {
+      "type": "string",
+      "pattern": "^([a-z0-9]([-a-z0-9]*[a-z0-9])?)?$"
     },
     "networkPolicy": {
       "type": "object",

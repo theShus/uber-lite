@@ -56,8 +56,8 @@ locals {
       # clusters is the values-prod.yaml for argo helm install (gitops\bootstrap\argocd\values-dev.yaml)
       # why is it in terraform and not yaml? because it holds my aws account id / registry that we dont want to hard code and put on git
       in-cluster = {
-        server      = "https://kubernetes.default.svc"
-        labels      = { "uber-lite/env" = "prod", "uber-lite/services" = "true", "uber-lite/tracing" = "true" } # 19.8: a Collector runs here
+        server      = "https://kubernetes.default.svc"                                                                                             # node-pool is for karpenter V
+        labels      = { "uber-lite/env" = "prod", "uber-lite/services" = "true", "uber-lite/tracing" = "true", "uber-lite/node-pool" = "workers" } # 19.8, 22.4
         annotations = { "uber-lite/image-prefix" = local.image_prefix }
         config      = { tlsClientConfig = { insecure = false } }
       }
@@ -68,8 +68,8 @@ locals {
     # Pod Identity role (`ul-prod-argocd`), while `caData` verifies qa's API TLS certificate.
     {
       for s in local.spokes : "ul-${s}" => {
-        server      = data.aws_eks_cluster.spoke[s].endpoint
-        labels      = { "uber-lite/env" = s, "uber-lite/services" = "true", "uber-lite/tracing" = "false" } # no Collector on QA
+        server      = data.aws_eks_cluster.spoke[s].endpoint                                                                                   # node-pool is for karpenter V
+        labels      = { "uber-lite/env" = s, "uber-lite/services" = "true", "uber-lite/tracing" = "false", "uber-lite/node-pool" = "workers" } # no Collector on QA
         annotations = { "uber-lite/image-prefix" = local.image_prefix }
         config = {
           awsAuthConfig   = { clusterName = "ul-${s}" }

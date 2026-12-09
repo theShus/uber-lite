@@ -26,6 +26,8 @@ spec:
         {{- include "microservice.labels" . | nindent 8 }}
       annotations:
         checksum/config: {{ include (print $.Template.BasePath "/configmap.yaml") . | sha256sum }}
+        # /tmp is scratch space: Cluster Autoscaler may drain the node anyway (22.1 §4). Karpenter doesn't ask.
+        cluster-autoscaler.kubernetes.io/safe-to-evict-local-volumes: tmp
     spec:
       serviceAccountName: {{ include "microservice.name" . }}
       automountServiceAccountToken: {{ .Values.serviceAccount.automountToken }}
@@ -45,6 +47,7 @@ spec:
             matchLabels:
               {{- include "microservice.selectorLabels" . | nindent 14 }}
           matchLabelKeys: ["pod-template-hash"]
+        {{- if .Values.topologySpread.hostname }}
         - maxSkew: 1
           topologyKey: kubernetes.io/hostname
           whenUnsatisfiable: ScheduleAnyway
@@ -52,6 +55,16 @@ spec:
             matchLabels:
               {{- include "microservice.selectorLabels" . | nindent 14 }}
           matchLabelKeys: ["pod-template-hash"]
+        {{- end }}
+      {{- end }}
+      {{- with .Values.nodePool }}
+      nodeSelector:
+        pool: {{ . }}
+      tolerations:
+        - key: pool
+          operator: Equal
+          value: {{ . }}
+          effect: NoSchedule
       {{- end }}
       containers:
         - name: app

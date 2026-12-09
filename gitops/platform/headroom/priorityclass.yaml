@@ -1,0 +1,12 @@
+# Below every real pod (they get priority 0 unless they ask for more), so the scheduler preempts these first (22.5).
+apiVersion: scheduling.k8s.io/v1
+kind: PriorityClass
+metadata:
+  name: headroom
+  labels:
+    app.kubernetes.io/part-of: uber-lite
+    app.kubernetes.io/component: headroom
+value: -1                       # negative, but above Cluster Autoscaler's -10 cutoff: CA scales up for them too (22.6)
+globalDefault: false
+preemptionPolicy: Never         # placeholders never push anything out themselves
+description: "Placeholder pods that hold room on the workers pool until a real pod needs it (22.5)."

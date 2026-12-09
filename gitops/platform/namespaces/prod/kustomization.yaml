@@ -5,3 +5,4 @@ resources:
   - cloudflared
   - kubeview
   - kafka-ui
+  - headroom  # placeholder pods on the workers pool

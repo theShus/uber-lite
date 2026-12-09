@@ -92,8 +92,9 @@ topologySpread:
   # when it launches nodes, and for a hostname spread that means one new node per pod (22.2 §3).
   hostname: false
 
-# The node pool this service runs on (22.4): a nodeSelector `pool: <name>`, and a toleration for the pool's
-# `pool=<name>:NoSchedule` taint. Empty: any node. The services ApplicationSet sets it per cluster.
+# Empty: any node. The services ApplicationSet sets it per cluster.
+# why empty in values, so system pods (kafka, argo, loki...) will go on system nodes, our 3 Nodes in 3 AZs
+# and app pods will go to worker pool from karpneter
 nodePool: ""
 
 # Default-deny i DNS su na nivou namespace-a (Stage 1), ne ovde.

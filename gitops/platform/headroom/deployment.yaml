@@ -1,0 +1,53 @@
+# Headroom on the workers pool (22.5): each replica holds room for one heavy consumer (500m, 22.4 Part E).
+# No replicas field: the ScaledObject owns the count, and the root component ignores it as drift.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: headroom
+  namespace: headroom
+  labels:
+    app.kubernetes.io/name: headroom
+    app.kubernetes.io/part-of: uber-lite
+    app.kubernetes.io/component: headroom
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: headroom
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: headroom
+        app.kubernetes.io/part-of: uber-lite
+        app.kubernetes.io/component: headroom
+    spec:
+      priorityClassName: headroom
+      terminationGracePeriodSeconds: 0      # a preempted placeholder frees its room at once
+      automountServiceAccountToken: false
+      nodeSelector:
+        pool: workers                       # room on the pool the services use, NOWHERE ELSE
+      tolerations:
+        - key: pool
+          operator: Equal
+          value: workers
+          effect: NoSchedule
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65535
+        runAsGroup: 65535
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: pause
+          image: registry.k8s.io/pause:3.10.2   # sleeps forever; multi-arch (Graviton and x86 workers)
+          # No probes, the one exception to the repo's rule: pause serves nothing, so a probe would test nothing
+          resources:
+            requests:
+              cpu: 500m                     # the size of the room: what one real pod will need
+              memory: 256Mi
+            limits:
+              memory: 256Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]

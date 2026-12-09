@@ -64,6 +64,8 @@ spec:
             - name: tracing.enabled
               value: '{{ index .metadata.labels "uber-lite/tracing" | default "false" }}'
             # per cluster: the Karpenter pool the services run on, "workers" on prod and QA. dev has no label: "" # <--- KARPENTER
+            # HERE WE ARE SETTING LABEL FROM THE TERRAFORM ARGO CD CLUSTER METADATA (terraform/argocd/main.tf, line 60):
+            # we set "uber-lite/node-pool" = "workers"
             - name: nodePool
               value: '{{ index .metadata.labels "uber-lite/node-pool" | default "" }}'
       destination:

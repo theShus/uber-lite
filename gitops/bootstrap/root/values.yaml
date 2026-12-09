@@ -231,6 +231,19 @@ components:
     chart: {repo: https://prometheus-community.github.io/helm-charts, name: prometheus-adapter, version: 5.3.0}
     values: [gitops/platform/monitoring/prometheus-adapter/values.yaml]
 
+
+  # Spare room on the workers pool: placeholder pods that real pods preempt, on a KEDA cron schedule
+  headroom:
+    wave: 3                                    # after KEDA (1) and the workers NodePool (2)
+    envs: [prod]                               # QA has no rush hour
+    namespace: headroom                        # created by the namespaces component (wave 0)
+    path: gitops/platform/headroom
+    ignoreDifferences:                         # the ScaledObject (its HPA) owns the replica count
+      - group: apps
+        kind: Deployment
+        name: headroom
+        jsonPointers: [/spec/replicas]
+
   # OpenTelemetry Collector: central OTLP pipeline, receives traces from services, batches and exports to Tempo
   # OpenTelemetry Collector je centralni posrednik (telemetry pipeline) koji stoji između tvojih mikroservisa
   # i backend sistema kao što je Grafana Tempo.

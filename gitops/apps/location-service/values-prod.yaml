@@ -3,10 +3,13 @@
 image:
   digest: sha256:bb55348e74e080077997de048ee8d1cb9333bfd8c4bdcb448c133241d56aa7ca
 
-# LAB 21.5 Part C (revert in Part G): at most 50 records/s per consumer (one thread, 20 ms each),
-# so the rush needs more consumers than the topic has partitions.
+# LAB 22.4 Part E (revert in Part G): 21.5's slow consumer (100 ms per record, ~10 records/s each),
+# now also a big one: 12 consumers x 500m = 6 CPUs, more than the workers' free room, so Karpenter must add nodes.
 env:
   PROCESSING_DELAY_MS: "100"
+resources:
+  requests: {cpu: 500m, memory: 256Mi}
+  limits: {memory: 256Mi}
 
 vpa:
   enabled: true                  # recommendations only (updateMode Off); prod lives for a session: a rough first look (21.7)

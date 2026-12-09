@@ -1,0 +1,22 @@
+# Headroom only when it's worth paying for (22.5): before and during the morning rush, none otherwise.
+apiVersion: keda.sh/v1alpha1
+kind: ScaledObject
+metadata:
+  name: headroom
+  namespace: headroom
+  labels:
+    app.kubernetes.io/part-of: uber-lite
+    app.kubernetes.io/component: headroom
+spec:
+  scaleTargetRef:
+    name: headroom
+  minReplicaCount: 0                 # outside the window: no placeholders, so no extra nodes
+  maxReplicaCount: 4
+  cooldownPeriod: 60                 # after the window: 4 -> 0 a minute later
+  triggers:
+    - type: cron
+      metadata:
+        timezone: Europe/Belgrade    # KEDA follows DST; Karpenter's budget schedule (NodePool) is UTC only
+        start: "30 6 * * 1-5"        # weekdays 06:30: the room is there before the rush
+        end: "30 9 * * 1-5"          # and gone at 09:30
+        desiredReplicas: "4"         # four heavy consumers' worth of room

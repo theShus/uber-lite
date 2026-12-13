@@ -49,7 +49,8 @@ jobs:
       - if: inputs.push
         name: AWS credentials (OIDC → uber-lite-ci-push)
         uses: aws-actions/configure-aws-credentials@v6.3.0 # <-- this line gets OIDC tmp token to our runner, sets sub and aud
-        with:                                              # STS checks the OIDC token, if its valid (terra trust policy) send back tmp aws Key for runner to use WITH PUSH POLICY attached
+        # STS checks the OIDC token, if its valid (terra trust policy) send back tmp aws Key for runner to use WITH PUSH POLICY attached
+        with:
           role-to-assume: ${{ vars.AWS_CI_ROLE_ARN }}
           aws-region: eu-central-1
           role-session-name: gha-build-${{ inputs.service }}-${{ github.run_id }}  # vidi se u CloudTrail-u

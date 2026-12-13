@@ -16,8 +16,8 @@ resource "cloudflare_zero_trust_tunnel_cloudflared_config" "api" {
         hostname = "api.${var.domain}"
         service  = "https://kong-gateway-proxy.kong.svc.cluster.local:443" #dns name of the auto created service of our Kong proxy pods
         origin_request = {                                                 # adjusts the request for the destination, where to redirect and in what form
-          origin_server_name = "api.aws.${var.domain}"                     # SNI: Kong serves the *.aws certificate (16.4)
-          http_host_header   = "api.aws.${var.domain}"                     # Kong's routes match api.aws.<domain>
+          origin_server_name = "api.aws.${var.domain}"                     # SNI: this tells kong what Cert to give, he knows to give one that is on the api.aws.* route (gatway can hold many certs)
+          http_host_header   = "api.aws.${var.domain}"                     # Kong's routes match api.aws.<domain>, tells kong from what route it came
         }
       },
       {

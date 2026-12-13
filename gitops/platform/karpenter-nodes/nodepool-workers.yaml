@@ -45,7 +45,7 @@ spec:
       expireAfter: 168h                       # a week; nodes here rarely outlive a session
       terminationGracePeriod: 10m             # an upper bound on any drain
   limits:
-    cpu: "16"                                 # the pool's ceiling: eight 2-vCPU nodes
+    cpu: "16"                                 # the pool's ceiling: THIS IS THE MAX NUM OF CPUS KARPENTER CAN MAKE, so roughly 5ish nodes
   disruption:
     consolidationPolicy: WhenEmptyOrUnderutilized
     consolidateAfter: 1m                      # short, to see it in a session; production often uses 5-30m

@@ -1,7 +1,8 @@
-# templates/deployment.yaml for rider-api on prod with Karpenter (chart 0.12.0, 22.4). Documentation only, see README.md.
+# templates/deployment.yaml for rider-api on prod with Karpenter (chart 0.13.0, 22.4). Documentation only, see README.md.
 # Rendered like deployment.yaml, plus `--set nodePool=workers`: on prod and QA the services ApplicationSet sets it
 # from the cluster label uber-lite/node-pool. dev has no label, so there nodePool is "" and that block is absent.
 # Lines marked "0.12.0" are what changed for Karpenter; the rest is the same as deployment.yaml.
+# Lines marked "0.13.0" are the Reloader annotation (17.5), from deploymentAnnotations in values-prod.yaml.
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -12,7 +13,12 @@ metadata:
     app.kubernetes.io/version: "0.1.0"
     app.kubernetes.io/part-of: uber-lite
     app.kubernetes.io/managed-by: Helm
-    helm.sh/chart: microservice-0.12.0
+    helm.sh/chart: microservice-0.13.0
+  # 0.13.0, on the Deployment itself, not the pod template: Reloader reads it here. When ESO updates the Secret
+  # rider-api-db (new DATABASE_URL), Reloader changes an annotation in the pod template, so the pods roll and
+  # read the new env. Without it the pods keep the old password until something else restarts them.
+  annotations:
+    secret.reloader.stakater.com/reload: rider-api-db   # <- values-prod.yaml: deploymentAnnotations
 spec:                                      # no `replicas:`: the HPA owns the count
   revisionHistoryLimit: 5
   strategy:
@@ -32,7 +38,7 @@ spec:                                      # no `replicas:`: the HPA owns the co
         app.kubernetes.io/version: "0.1.0"
         app.kubernetes.io/part-of: uber-lite
         app.kubernetes.io/managed-by: Helm
-        helm.sh/chart: microservice-0.12.0
+        helm.sh/chart: microservice-0.13.0
       annotations:
         checksum/config: b0fb1a344aa5ca49da54be0557d3c0262c5fddf265be447ae95ef71269088365
         # 0.12.0, fixed in the chart. Cluster Autoscaler won't drain a node whose pods use an emptyDir unless the

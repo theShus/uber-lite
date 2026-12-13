@@ -76,6 +76,10 @@ pdb:
   enabled: true
   maxUnavailable: 1
 
+# Annotations on the Deployment object itself, not on the pod template (0.13.0).
+# Used for Reloader (17.5): secret.reloader.stakater.com/reload: <Secret> rolls the pods when ESO updates that Secret.
+deploymentAnnotations: {}
+
 service:
   httpPort: 80
   annotations: {} # used for kong grcp route

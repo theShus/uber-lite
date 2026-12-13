@@ -1,10 +1,9 @@
-# Kong plugin that starts the and the root span, and every other span starts from it, its named after Kong
-# traceparent header goes upstream, so rider-api's server span becomes its child.
-
-#The trace then shows the time spent in Kong (rate limit, key auth, routing) before the service even sees the request.
-
-# Next to request-id (correlation-id): X-Request-ID still goes back to the client, and the services record it
-# on their server span (captureRequestHeaders), so a client's request ID finds its trace.
+# Global OpenTelemetry plugin: Kong starts the root span ("kong"), and every downstream span attaches under it.
+# The W3C `traceparent` header is sent upstream so each service's server span (e.g., rider-api) becomes its child.
+# This makes the time spent inside Kong (rate limiting, key auth, routing) visible in the trace before the service sees the request.
+#
+# Works alongside request-id (correlation-id): X-Request-ID is still returned to the client, and services record it
+# on their server span (captureRequestHeaders) so a client's request ID can be used to find the full trace.
 
 apiVersion: configuration.konghq.com/v1
 kind: KongClusterPlugin
@@ -13,13 +12,13 @@ metadata:
   annotations:
     kubernetes.io/ingress.class: kong
   labels:
-    global: "true"                  # every route, like request-id
+    global: "true"                  # Apply to every route automatically, just like request-id
     app.kubernetes.io/part-of: uber-lite
 plugin: opentelemetry
 config:
-  traces_endpoint: http://otel-collector.monitoring.svc:4318/v1/traces   # OTLP over HTTP, the Collector's 4318
+  traces_endpoint: http://otel-collector.monitoring.svc:4318/v1/traces   # OTLP over HTTP to the Collector on port 4318
   resource_attributes:
-    service.name: kong              # the default, written out: Tempo lists it next to the eight services
+    service.name: kong              # Explicit default name so Tempo lists Kong alongside the eight services
   propagation:
     # Lab: a client may send its own traceparent (handy for finding a curl in Tempo). A public production edge
     # often ignores incoming context instead, so outsiders can't choose trace IDs or force sampling.

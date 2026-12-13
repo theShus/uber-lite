@@ -20,7 +20,7 @@ spec:
   scaleTargetRef:
     name: rider-api                     # the service's Deployment (kind defaults to Deployment)
   minReplicaCount: 2                    # <- keda.minReplicaCount: 2 keeps the PDB meaningful, as with the HPA
-  maxReplicaCount: 5                    # <- keda.maxReplicaCount (chart default)
+  maxReplicaCount: 6                    # <- THIS IS HOW MANY KAFKA PARTITIONS YOU HAVE, CANT HAVE MORE CONSUMERS THAN PARTITIONS
   pollingInterval: 30                   # <- keda.pollingInterval (chart default): the operator checks the triggers every 30 s
   cooldownPeriod: 300                   # <- keda.cooldownPeriod (chart default): only used for 1 -> 0, so unused with min 2
   initialCooldownPeriod: 0              # <- keda.initialCooldownPeriod (chart default)

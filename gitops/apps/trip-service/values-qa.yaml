@@ -8,3 +8,6 @@ route:
   enabled: false
 autoscaling:
   minReplicas: 1
+
+deploymentAnnotations:
+  secret.reloader.stakater.com/reload: trip-service-db   # Reloader rolls the pods when ESO updates this Secret (17.5)

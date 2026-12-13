@@ -1,4 +1,4 @@
-# this is a sec plugin that is used to secure our api endpoints routes from unwated access from the public internet
+# this is a security plugin that is used to secure our api endpoints routes from unwated access from the public internet
 # this isnt supposed to be used by phone users in real life, this is more for stuff like this server to server
 
 # KongPlugin checks the headers of every request and takes the token located in the header we want
@@ -10,6 +10,7 @@
 # flow: http request -> route -> KongPlugin check header secret agains his list -> match -> secret has key to consumer -> request with now consumer let through
 
 
+# THIS IS THE RULE WE PLACE ON THE ROUTE TO CHECK THE HEADERS IF THEY ARE CARRYING A SECRET
 apiVersion: configuration.konghq.com/v1
 kind: KongPlugin
 metadata:
@@ -22,6 +23,10 @@ config:
   key_names: [apikey]               # header u kojem Kong traži ključ, treba da se upise pri slanju zahteva u app code
   hide_credentials: true            # ne prosleđuj ključ upstream-u (logovi app-a)
 ---
+
+# THIS IS A REPRESENTATION OF A USER, WE STORE OUR SECRET HERE, AND WE MATCH THE INCOMING SECRETS TO THIS OBJECT
+# WHY OBJECT, BECAUSE IT REPRESENTS DIFFERENTS USERS, ONE USER WILL HAVE MORE AND OTHER LESS PRIVS
+# user1 = pass1, user2 = pass2, and in KongConsumer we can set the user2 to have access to some extra routes
 apiVersion: configuration.konghq.com/v1
 kind: KongConsumer
 metadata:

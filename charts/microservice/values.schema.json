@@ -150,6 +150,10 @@
       },
       "additionalProperties": false
     },
+    "deploymentAnnotations": {
+      "type": "object",
+      "additionalProperties": {"type": "string"}
+    },
     "service": {
       "type": "object",
       "properties": {

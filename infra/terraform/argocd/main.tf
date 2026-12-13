@@ -123,7 +123,7 @@ locals {
         targetRevision = "main"
         path           = "gitops/bootstrap/root"
         helm = {
-          valuesObject = {
+          valuesObject = { # THIS OVERRIDES THE valyes.yaml (acts as valyes-prod.yaml). If we used an actuall file we would need valuesFiles: [] var
             env = env
             # Only prod ("home = true") renders AppProjects and the services ApplicationSet;
             # qa ("home = false") only renders its 9 platform components (no ingress/edge).

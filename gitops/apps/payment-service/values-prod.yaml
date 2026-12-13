@@ -6,3 +6,6 @@ image:
 
 vpa:
   enabled: true                  # recommendations only (updateMode Off); prod lives for a session: a rough first look (21.7)
+
+deploymentAnnotations:
+  secret.reloader.stakater.com/reload: payment-service-db   # Reloader rolls the pods when ESO updates this Secret (17.5)

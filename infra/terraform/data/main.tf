@@ -16,7 +16,7 @@ data "aws_subnet" "private" {
   id       = each.value
 }
 
-# this groups AZs where AWS will place EINs for your RDS, aka you pick with AZs/Subnet will hold your RDS DBs. Like NodeGroup for EKS.
+# this groups AZs where AWS will place EINs for your RDS, aka you pick wich AZs/Subnet will hold your RDS DBs. Like NodeGroup for EKS.
 resource "aws_db_subnet_group" "this" {
   name       = local.name
   subnet_ids = local.net.data_subnet_ids # the data tier: no route to the internet (04.5)

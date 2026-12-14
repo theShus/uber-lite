@@ -8,9 +8,11 @@ tempo:
       s3:
         endpoint: s3.eu-central-1.amazonaws.com # global value for the region for s3 service
         region: eu-central-1
+  # 768Mi je bilo malo: posle par dana compactor spaja velike blokove iz S3 (level 4-5, 300k+ objekata)
+  # i dobije OOMKilled odmah po startu -> CrashLoopBackOff. 1536Mi staje na system node (t4g.large, 8Gi)
   resources:
-    requests: {cpu: 100m, memory: 256Mi}
-    limits: {memory: 768Mi}
+    requests: {cpu: 100m, memory: 512Mi}
+    limits: {memory: 1536Mi}
   securityContext:
     allowPrivilegeEscalation: false
     readOnlyRootFilesystem: true

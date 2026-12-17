@@ -1,0 +1,74 @@
+---
+# Source: microservice/templates/migration-job.yaml
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: rider-api-migrate
+  labels:
+    app.kubernetes.io/name: rider-api
+    app.kubernetes.io/instance: rider-api
+    app.kubernetes.io/version: "dev"
+    app.kubernetes.io/part-of: uber-lite
+    app.kubernetes.io/managed-by: Helm
+    helm.sh/chart: microservice-0.13.0
+    app.kubernetes.io/component: migration
+  annotations:
+    helm.sh/hook: pre-install,pre-upgrade
+    helm.sh/hook-weight: "0"
+    helm.sh/hook-delete-policy: before-hook-creation,hook-succeeded
+spec:
+  backoffLimit: 2
+  activeDeadlineSeconds: 300
+  ttlSecondsAfterFinished: 3600
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: rider-api-migrate
+        app.kubernetes.io/part-of: uber-lite
+    spec:
+      restartPolicy: Never
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: migrate
+          image: rider-api:dev
+          imagePullPolicy: IfNotPresent
+          command:
+            - python
+            - -m
+            - app.migrate
+          env:
+            - name: KAFKA_BOOTSTRAP
+              value: "kafka-kafka-bootstrap.data:9092"
+            - name: LOG_LEVEL
+              value: "INFO"
+            - name: PRICING_ADDR
+              value: "dns:///pricing-service-headless.uber-lite.svc.cluster.local:50051"
+            - name: DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: rider-api-db
+                  key: url
+          resources:
+            limits:
+              memory: 128Mi
+            requests:
+              cpu: 50m
+              memory: 128Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: tmp
+          emptyDir:
+            sizeLimit: 64Mi

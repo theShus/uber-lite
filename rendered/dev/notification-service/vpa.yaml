@@ -1,0 +1,26 @@
+---
+# Source: microservice/templates/vpa.yaml
+apiVersion: autoscaling.k8s.io/v1
+kind: VerticalPodAutoscaler
+metadata:
+  name: notification-service
+  labels:
+    app.kubernetes.io/name: notification-service
+    app.kubernetes.io/instance: notification-service
+    app.kubernetes.io/version: "dev"
+    app.kubernetes.io/part-of: uber-lite
+    app.kubernetes.io/managed-by: Helm
+    helm.sh/chart: microservice-0.13.0
+spec:
+  targetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: notification-service
+  updatePolicy:
+    updateMode: "Off"
+  resourcePolicy:
+    containerPolicies:
+      - containerName: app
+        controlledResources:
+          - cpu
+          - memory

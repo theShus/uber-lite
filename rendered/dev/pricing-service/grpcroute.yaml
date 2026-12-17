@@ -1,0 +1,25 @@
+---
+# Source: microservice/templates/grpcroute.yaml
+# templates/grpcroute.yaml
+apiVersion: gateway.networking.k8s.io/v1
+kind: GRPCRoute
+metadata:
+  name: pricing-service
+  labels:
+    app.kubernetes.io/name: pricing-service
+    app.kubernetes.io/instance: pricing-service
+    app.kubernetes.io/version: "dev"
+    app.kubernetes.io/part-of: uber-lite
+    app.kubernetes.io/managed-by: Helm
+    helm.sh/chart: microservice-0.13.0
+spec:
+  parentRefs:
+    - name: uber-lite
+      namespace: kong
+      sectionName: https
+  hostnames:
+    - pricing.dev.shus.world
+  rules:
+    - backendRefs:
+        - name: pricing-service
+          port: 50051

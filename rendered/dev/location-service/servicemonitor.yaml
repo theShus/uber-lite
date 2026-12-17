@@ -1,0 +1,32 @@
+---
+# Source: microservice/templates/servicemonitor.yaml
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: location-service
+  labels:
+    app.kubernetes.io/name: location-service
+    app.kubernetes.io/instance: location-service
+    app.kubernetes.io/version: "dev"
+    app.kubernetes.io/part-of: uber-lite
+    app.kubernetes.io/managed-by: Helm
+    helm.sh/chart: microservice-0.13.0
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: location-service
+      app.kubernetes.io/instance: location-service
+    matchExpressions:
+      # pricing also has a headless Service with the same labels and an http port:
+      # selecting both would scrape every pod twice and double every sum(rate(...))
+      - {key: uber-lite/headless, operator: DoesNotExist}
+  endpoints:
+    - port: http                     # the Service's port NAME, not a number
+      path: /metrics
+      interval: 30s
+      relabelings:
+        # a constant label on every series from this target: alerts route by owner (19.5)
+        - targetLabel: team
+          replacement: "drivers"
+  # a scrape returning more samples fails, and only this target goes down (cardinality guard)
+  sampleLimit: 5000

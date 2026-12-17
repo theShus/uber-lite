@@ -1,0 +1,45 @@
+---
+# Source: microservice/templates/scaledobject.yaml
+apiVersion: keda.sh/v1alpha1
+kind: ScaledObject
+metadata:
+  name: matching-service
+  labels:
+    app.kubernetes.io/name: matching-service
+    app.kubernetes.io/instance: matching-service
+    app.kubernetes.io/version: "0.1.0"
+    app.kubernetes.io/part-of: uber-lite
+    app.kubernetes.io/managed-by: Helm
+    helm.sh/chart: microservice-0.13.0
+spec:
+  scaleTargetRef:
+    name: matching-service
+  minReplicaCount: 1
+  maxReplicaCount: 6
+  pollingInterval: 30
+  cooldownPeriod: 300
+  initialCooldownPeriod: 0
+  advanced:
+    horizontalPodAutoscalerConfig:
+      behavior:
+        scaleDown:
+          policies:
+          - periodSeconds: 60
+            type: Pods
+            value: 1
+          stabilizationWindowSeconds: 300
+        scaleUp:
+          policies:
+          - periodSeconds: 30
+            type: Pods
+            value: 2
+          stabilizationWindowSeconds: 30
+  triggers:
+    - metadata:
+        bootstrapServers: kafka-kafka-bootstrap.data:9092
+        consumerGroup: matching-service
+        lagThreshold: "20"
+        offsetResetPolicy: earliest
+        topic: ride.requested
+        version: 4.3.1
+      type: kafka

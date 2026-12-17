@@ -1,0 +1,46 @@
+---
+# Source: microservice/templates/service-headless.yaml
+# since gRPC connections are long lived, a connections from rider-api would remain locked even after new pricing pods are added
+# meaning if HPA scales them up, the rider-api will still see/be bound to the old pods and not see new scaled ones
+
+# the fix - introduce a headless service for only rider-api -> pricing-service con
+# a headless service exposes all the pod ips, and then we have an internal mechanism in the Pyhon code that does round robin ip picking
+# so we "ourselves (rider api)" pick which ip we want instead of letting kubernetes sytem pick for us
+
+# ZASTO SE ZAKLJUCAJU PODOVI
+# DNS vrati ClusterIP, npr. 10.100.12.34.
+# rider-api otvori TCP konekciju: pošalje SYN paket ka 10.100.12.34:50051.
+# Paket prolazi kroz netfilter na nodu na kom je rider-api pod. Tamo kube-proxy unapred upisuje iptables pravila: "paket za 10.100.12.34:50051 → nasumično izaberi jedan pod IP → DNAT", tj. prepiši odredišnu adresu u 10.0.3.17:50051.
+# conntrack zapiše tu odluku: konekcija (src IP:port → ClusterIP:port) ide na 10.0.3.17.
+# Svaki sledeći paket iste konekcije ne prolazi ponovo kroz izbor. conntrack ga prepozna i primeni isti DNAT. Nasumični izbor se desio samo jednom, na SYN paketu.
+# Zato je zaključano:
+
+# Pravila vide pakete i konekcije, ne zahteve. Ne znaju gde jedan gRPC poziv počinje, a gde se završava, jer su to samo bajtovi unutar iste TCP konekcije.
+# HTTP/2 šalje sve pozive kroz tu jednu konekciju. Jedna konekcija znači jedan izbor i jedan pod, sve dok se konekcija ne zatvori.
+# HPA doda pod, a kube-proxy doda njegovu IP adresu u pravila. Ali pravila se primenjuju samo na nove konekcije, a rider-api ne otvara nove.
+
+apiVersion: v1
+kind: Service
+metadata:
+  name: pricing-service-headless
+  labels:
+    app.kubernetes.io/name: pricing-service
+    app.kubernetes.io/instance: pricing-service
+    app.kubernetes.io/version: "dev"
+    app.kubernetes.io/part-of: uber-lite
+    app.kubernetes.io/managed-by: Helm
+    helm.sh/chart: microservice-0.13.0
+    uber-lite/headless: "true"       # the ServiceMonitor skips it: one scrape per pod, not two
+spec:
+  clusterIP: None
+  selector:
+    app.kubernetes.io/name: pricing-service
+    app.kubernetes.io/instance: pricing-service
+  ports:
+    - name: http
+      port: 80
+      targetPort: http
+    - name: grpc
+      port: 50051
+      targetPort: grpc
+      appProtocol: kubernetes.io/h2c

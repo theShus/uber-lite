@@ -1,0 +1,67 @@
+---
+# Source: root/templates/home.yaml
+# Limiter for platform Application objects
+# we are allowing the platform Applications to have no restrictions, with "*"
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: platform # <-- FIND Applications with platform in the spec.project
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "-1"
+spec:
+  description: Platform components, owned by the platform team
+  sourceRepos: ["*"]
+  destinations:
+    - server: "*"
+      namespace: "*"
+  clusterResourceWhitelist:
+    - group: "*"
+      kind: "*"
+
+---
+# Source: root/templates/home.yaml
+# AppProject limiter for "services Application-s", the actaull app pods we are launcing using the ApplicationSet (gitops\bootstrap\services\applicationset.yaml)
+
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: services
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "-1"
+spec:
+  description: "Uber-lite's services: one namespace, this repository, nothing cluster-scoped"
+  sourceRepos:
+    - https://github.com/theShus/uber-lite.git
+  destinations:
+    - server: "*"
+      namespace: uber-lite
+  clusterResourceWhitelist: []
+
+---
+# Source: root/templates/home.yaml
+# Application that will launch the ApplicationSet and maintain it
+
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: services
+  namespace: argocd
+  labels:
+    uber-lite/layer: services
+  annotations:
+    argocd.argoproj.io/sync-wave: "5"
+spec:
+  project: platform
+  source:
+    repoURL: https://github.com/theShus/uber-lite.git
+    targetRevision: main
+    path: gitops/bootstrap/services
+  destination:
+    server: https://kubernetes.default.svc   # the ApplicationSet lives next to Argo CD, whatever it deploys to
+    namespace: argocd
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true

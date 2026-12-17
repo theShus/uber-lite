@@ -1,0 +1,123 @@
+---
+# Source: microservice/templates/deployment.yaml
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: location-service
+  labels:
+    app.kubernetes.io/name: location-service
+    app.kubernetes.io/instance: location-service
+    app.kubernetes.io/version: "0.1.0"
+    app.kubernetes.io/part-of: uber-lite
+    app.kubernetes.io/managed-by: Helm
+    helm.sh/chart: microservice-0.13.0
+spec:
+  # replicas: 2 # FIELD PUT IN IF FOR HPA/KEDA
+  revisionHistoryLimit: 5
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: location-service
+      app.kubernetes.io/instance: location-service
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: location-service
+        app.kubernetes.io/instance: location-service
+        app.kubernetes.io/version: "0.1.0"
+        app.kubernetes.io/part-of: uber-lite
+        app.kubernetes.io/managed-by: Helm
+        helm.sh/chart: microservice-0.13.0
+      annotations:
+        checksum/config: 477e4a1f3a170dff8c8de798ee1c9496ccd78171ec4a767ed5ef1b0a6e1d7c5b
+        # /tmp is scratch space: Cluster Autoscaler may drain the node anyway (22.1 §4). Karpenter doesn't ask.
+        cluster-autoscaler.kubernetes.io/safe-to-evict-local-volumes: tmp
+    spec:
+      serviceAccountName: location-service
+      automountServiceAccountToken: false
+      terminationGracePeriodSeconds: 30
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: topology.kubernetes.io/zone
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels:
+              app.kubernetes.io/name: location-service
+              app.kubernetes.io/instance: location-service
+          matchLabelKeys: ["pod-template-hash"]
+      nodeSelector:
+        pool: workers
+      tolerations:
+        - key: pool
+          operator: Equal
+          value: workers
+          effect: NoSchedule
+      containers:
+        - name: app
+          image: <registry>/uber-lite/location-service@sha256:0000000000000000000000000000000000000000000000000000000000000000
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 8080
+          envFrom:
+            - configMapRef:
+                name: location-service
+          env:
+            # Which pod and namespace a span came from (19.8). $(POD_NAME) is the variable just above.
+            - name: POD_NAME
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.name
+            - name: OTEL_RESOURCE_ATTRIBUTES
+              value: "k8s.pod.name=$(POD_NAME),k8s.namespace.name=uber-lite"
+          resources:
+            limits:
+              memory: 256Mi
+            requests:
+              cpu: 500m
+              memory: 256Mi
+          startupProbe:
+            failureThreshold: 15
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 2
+          readinessProbe:
+            failureThreshold: 2
+            httpGet:
+              path: /readyz
+              port: http
+            periodSeconds: 5
+          livenessProbe:
+            failureThreshold: 3
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 10
+            timeoutSeconds: 2
+          lifecycle:
+            preStop:
+              sleep:
+                seconds: 5
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: tmp
+          emptyDir:
+            sizeLimit: 64Mi

@@ -1,0 +1,85 @@
+---
+# Source: microservice/templates/networkpolicy.yaml
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: rider-api
+  labels:
+    app.kubernetes.io/name: rider-api
+    app.kubernetes.io/instance: rider-api
+    app.kubernetes.io/version: "0.1.0"
+    app.kubernetes.io/part-of: uber-lite
+    app.kubernetes.io/managed-by: Helm
+    helm.sh/chart: microservice-0.13.0
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: rider-api
+      app.kubernetes.io/instance: rider-api
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:                          # Prometheus, scraping for the ServiceMonitor (19.2)
+        -
+          namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: monitoring
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: prometheus
+      ports:
+        - port: http                 # the pod's named container port (8080), after the Service's DNAT
+          protocol: TCP
+    - from:
+        -
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: simulator
+      ports:
+        - port: http
+          protocol: TCP
+    - from:
+        -
+          namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kong
+      ports:
+        - port: http
+          protocol: TCP
+  egress:
+    - to:                                       # the OpenTelemetry Collector, receiving spans (19.8)
+        -
+          namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: monitoring
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: opentelemetry-collector
+      ports:
+        - port: 4318
+          protocol: TCP
+    - to:
+        -
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: pricing-service
+      ports:
+        - port: 50051
+          protocol: TCP
+    - to:
+        -
+          namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: data
+          podSelector:
+            matchLabels:
+              strimzi.io/cluster: kafka
+      ports:
+        - port: 9092
+          protocol: TCP
+    - to:
+        -
+          ipBlock:
+            cidr: 10.0.200.0/22
+      ports:
+        - port: 5432
+          protocol: TCP

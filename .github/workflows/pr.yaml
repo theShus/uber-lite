@@ -48,9 +48,7 @@ jobs:
           python-version: "3.13"
       - run: pip install pre-commit==4.7.0
 
-      - name: pre-commit (validators with their own tools run in other jobs)
-        env:
-          SKIP: kubeconform,kube-linter
+      - name: pre-commit
         run: pre-commit run --all-files --show-diff-on-failure
 
       - name: actionlint
@@ -89,7 +87,7 @@ jobs:
         with:
           version: v4.3.0                                 # ista kao na hubu
       - run: bash tools/ci/install-k8s-tools.sh
-      - run: bash tools/validate-chart.sh dev
+      - run: bash tools/validate-chart.sh
 
 
   rules:  # 19.5: every alerting rule and the Alertmanager config, checked offline (the admission webhook is off)

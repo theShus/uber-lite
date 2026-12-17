@@ -18,15 +18,3 @@ repos:
     hooks:
       - id: yamllint
         args: [-c, .yamllint]
-  - repo: local
-    hooks:
-      - id: kubeconform
-        name: kubeconform
-        entry: kubeconform -strict -summary
-        language: system
-        files: ^deploy/raw/.*\.ya?ml$
-      - id: kube-linter
-        name: kube-linter
-        entry: kube-linter lint
-        language: system
-        files: ^deploy/raw/.*\.ya?ml$

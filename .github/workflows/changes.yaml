@@ -42,7 +42,7 @@ jobs:
             payment-service: ['apps/payment-service/**']
             notification-service: ['apps/notification-service/**']
             simulator: ['apps/simulator/**']
-            ci: ['.github/**', 'tools/**']
+            ci: ['.github/**', 'tools/ci/**', 'tools/validate-chart.sh', 'tools/check-rules.sh']   # only what CI itself runs
             chart: ['charts/**', 'gitops/apps/**']
             terraform: ['infra/terraform/**']
             rules: ['gitops/platform/monitoring/**', 'gitops/platform/operators/kube-prometheus-stack/**', 'charts/microservice/**', 'gitops/apps/**']

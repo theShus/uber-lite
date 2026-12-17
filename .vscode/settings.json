@@ -8,5 +8,17 @@
     "**/templates/NOTES.txt": "helm"
   },
   // Write LF line endings: the repo stores LF (.gitattributes), and helm/grep on the hub expect it.
-  "files.eol": "\n"
+  "files.eol": "\n",
+
+  // The same fixes pre-commit would make, done on every save
+  "files.trimTrailingWhitespace": true,
+  "files.insertFinalNewline": true,
+  "files.trimFinalNewlines": true,
+
+  // Terraform: terraform fmt on every save (HashiCorp extension)
+  "[terraform]": { "editor.defaultFormatter": "hashicorp.terraform", "editor.formatOnSave": true },
+  "[terraform-vars]": { "editor.defaultFormatter": "hashicorp.terraform", "editor.formatOnSave": true },
+
+  // YAML: a line at column 160, so you see yamllint's limit while typing
+  "[yaml]": { "editor.rulers": [160] }
 }

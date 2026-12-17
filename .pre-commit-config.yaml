@@ -1,10 +1,11 @@
-# Runs before every commit. Bump the hook versions with: pre-commit autoupdate
+# Runs before every commit. Install once per clone: pre-commit install
+# Bump the hook versions with: pre-commit autoupdate
 repos:
   - repo: https://github.com/pre-commit/pre-commit-hooks
     rev: v6.0.0
     hooks:
-      - id: trailing-whitespace
-      - id: end-of-file-fixer
+      - id: trailing-whitespace      # fixes the file by itself
+      - id: end-of-file-fixer        # fixes the file by itself
       - id: check-merge-conflict
       - id: check-added-large-files
         args: ["--maxkb=500"]
@@ -18,3 +19,11 @@ repos:
     hooks:
       - id: yamllint
         args: [-c, .yamllint]
+  - repo: local
+    hooks:
+      - id: terraform-fmt            # rewrites the .tf files in place, like you'd run it by hand
+        name: terraform fmt
+        entry: terraform fmt -recursive infra/terraform
+        language: system
+        pass_filenames: false
+        files: \.(tf|tfvars)$

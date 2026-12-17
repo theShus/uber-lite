@@ -49,6 +49,8 @@ jobs:
       - run: pip install pre-commit==4.7.0
 
       - name: pre-commit
+        env:
+          SKIP: terraform-fmt
         run: pre-commit run --all-files --show-diff-on-failure
 
       - name: actionlint

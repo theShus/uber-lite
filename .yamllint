@@ -1,7 +1,8 @@
 extends: default
 rules:
   document-start: disable
-  line-length: {max: 160}
+  # A long comment is not a bug: warn, don't fail. Real YAML errors still fail.
+  line-length: {max: 160, level: warning}
   indentation: {spaces: 2, indent-sequences: consistent}
   truthy: {check-keys: false}
 

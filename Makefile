@@ -173,3 +173,13 @@ down: guard-env
 MIN ?= 5
 sim-%:
 	ENV=$(ENV) tools/sim.sh $* $(MIN)
+
+# ---- rendered/ (phase 2, S03) -------------------------------------------------
+# make render                           every service + the root app, dev + qa + prod
+# make render SVC=rider-api ENV=prod    one service, one environment
+# ENV counts only when you type it: the Makefile's default ENV (prod) is for the AWS targets
+SVC ?= all
+render:
+	bash tools/render.sh $(SVC) $(if $(filter command line,$(origin ENV)),$(ENV),all)
+
+.PHONY: render

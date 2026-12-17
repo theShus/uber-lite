@@ -10,3 +10,4 @@ rules:
 ignore: |
   charts/*/templates/
   gitops/bootstrap/*/templates/
+  rendered/

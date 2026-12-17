@@ -90,7 +90,14 @@ jobs:
           version: v4.3.0                                 # ista kao na hubu
       - run: bash tools/ci/install-k8s-tools.sh
       - run: bash tools/validate-chart.sh
-
+      - name: rendered/ matches the chart
+        run: |
+          bash tools/render.sh
+          if [ -n "$(git status --porcelain -- rendered)" ]; then
+            git status --short -- rendered
+            echo "::error::rendered/ is out of date: run 'make render' and commit it"
+            exit 1
+          fi
 
   rules:  # 19.5: every alerting rule and the Alertmanager config, checked offline (the admission webhook is off)
     needs: changes

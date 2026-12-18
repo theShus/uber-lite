@@ -89,10 +89,10 @@ jobs:
         with:
           version: v4.3.0                                 # ista kao na hubu
       - run: bash tools/ci/install-k8s-tools.sh
-      - run: bash tools/validate-chart.sh
+      - run: bash tools/ci/validate-chart.sh
       - name: rendered/ matches the chart
         run: |
-          bash tools/render.sh
+          bash tools/release/render.sh
           if [ -n "$(git status --porcelain -- rendered)" ]; then
             git status --short -- rendered
             echo "::error::rendered/ is out of date: run 'make render' and commit it"
@@ -109,7 +109,7 @@ jobs:
         with:
           version: v4.3.0
       - run: bash tools/ci/install-prom-tools.sh
-      - run: bash tools/check-rules.sh   # yq comes with GitHub's Ubuntu runners
+      - run: bash tools/ci/check-rules.sh   # yq comes with GitHub's Ubuntu runners
 
 
   terraform:

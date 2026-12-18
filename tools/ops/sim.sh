@@ -4,13 +4,13 @@
 #   internal  straight to the rider-api / driver-api Services, inside the cluster (dev or prod)
 #   stop      delete both Jobs
 #
-# usage: tools/sim.sh <api|internal|stop> [minutes, default 5] [extra simulator flags...]
-#   tools/sim.sh api 10
-#   tools/sim.sh internal 3 --riders 40 --rush-hour      (a later flag wins over the Job file's)
-#   ENV=dev tools/sim.sh internal 2
+# usage: tools/ops/sim.sh <api|internal|stop> [minutes, default 5] [extra simulator flags...]
+#   tools/ops/sim.sh api 10
+#   tools/ops/sim.sh internal 3 --riders 40 --rush-hour      (a later flag wins over the Job file's)
+#   ENV=dev tools/ops/sim.sh internal 2
 #   make sim-api MIN=10    make sim-internal    make sim-stop
 set -euo pipefail
-cd "$(dirname "$0")/.."
+cd "$(git rev-parse --show-toplevel)"
 
 ENV=${ENV:-prod}
 MODE=${1:-}
@@ -54,5 +54,5 @@ sed -e "s|^\( *\)image: simulator:dev|\1image: $IMAGE|" \
 echo
 echo "simulator ($MODE) running for ${MIN} min on $ENV"
 echo "  logs:    kubectl --context $ENV -n uber-lite logs -f job/$JOB"
-echo "  stop:    tools/sim.sh stop        (or: make sim-stop)"
+echo "  stop:    tools/ops/sim.sh stop        (or: make sim-stop)"
 echo "  Grafana: Explore -> Tempo -> Search -> Service Name = $([[ $MODE == api ]] && echo kong || echo rider-api)"

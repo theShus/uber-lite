@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # node-timeline.sh: how long each step took, from pods being created to them running on new nodes (22.4).
-# Usage: tools/node-timeline.sh <kube context> <namespace> <pod label selector>
+# Usage: tools/ops/node-timeline.sh <kube context> <namespace> <pod label selector>
 # Every time is in seconds after the first selected pod was created. Works with Karpenter (NodeClaims)
 # and without it (22.6: only the nodes created since then).
 set -euo pipefail

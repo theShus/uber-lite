@@ -1,5 +1,5 @@
 # promtool test rules kafka-rules.test.yaml (20.2)
-# tools/check-rules.sh writes kafka.rules.yaml from ../base/kafka-rules.yaml (its .spec) before running this.
+# tools/ci/check-rules.sh writes kafka.rules.yaml from ../base/kafka-rules.yaml (its .spec) before running this.
 # A series with all its labels can't be wrapped: no line limit here.
 # yamllint disable rule:line-length
 rule_files:

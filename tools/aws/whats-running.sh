@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # whats-running.sh: list AWS resources that bill while idle.
-# Usage:  tools/whats-running.sh [region ...]    (default: eu-central-1 eu-north-1 us-east-1)
+# Usage:  tools/aws/whats-running.sh [region ...]    (default: eu-central-1 eu-north-1 us-east-1)
 # Exit:   0 = nothing found, 1 = something is running (or a check failed)
 set -uo pipefail
 

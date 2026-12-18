@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # k8s-predestroy.sh: delete everything inside a cluster that owns AWS resources,
 # and wait until it's really gone. Run it before `terraform destroy` of the eks layer.
-# Usage: tools/k8s-predestroy.sh <cluster name> <kube context>
+# Usage: tools/aws/k8s-predestroy.sh <cluster name> <kube context>
 # Exit:  0 = safe to destroy, 1 = something is still there (read the output)
 set -uo pipefail          # no -e: some kubectl calls fail on purpose (a CRD that isn't installed yet)
 CLUSTER=${1:?usage: k8s-predestroy.sh <cluster> <context>}

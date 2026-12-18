@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # tf-apply-safe.sh: plan, refuse if the plan deletes or replaces anything, then apply exactly that plan.
-# Usage: tools/tf-apply-safe.sh <layer dir> [extra plan arguments...]
+# Usage: tools/aws/tf-apply-safe.sh <layer dir> [extra plan arguments...]
 # A build from zero only creates. A delete during "make up" is a surprise, and a human reads it first.
 set -euo pipefail
 dir=${1:?usage: tf-apply-safe.sh <layer dir> [plan args...]}

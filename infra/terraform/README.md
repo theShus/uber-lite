@@ -44,5 +44,5 @@ A reader fails if the state it reads doesn't exist. So the once-layers must be a
 - `make up ENV=prod` / `make down ENV=prod`. The once-layers are not touched.
 - `make down` destroys the Pod Identity associations with the cluster; the Loki/Tempo buckets and roles stay.
   Logs and traces from earlier sessions are still in S3 (S3 lifecycle: 31 days for Loki, 8 for Tempo).
-- Every plan inside `make up` goes through `tools/tf-apply-safe.sh`: it refuses any delete or replace.
+- Every plan inside `make up` goes through `tools/aws/tf-apply-safe.sh`: it refuses any delete or replace.
   A plan run by hand on `eks` needs `-var-file=<env>.tfvars`, or the node group falls back to the defaults and is replaced.

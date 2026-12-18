@@ -3,7 +3,7 @@
 # so the next `make up` restores it instead of asking Let's Encrypt again (16.4 §2).
 set -euo pipefail
 ENV=${1:?usage: tls-backup.sh <qa|prod>}
-cd "$(dirname "$0")/.."
+cd "$(git rev-parse --show-toplevel)"
 BUCKET=$(grep bucket infra/terraform/backend.hcl | cut -d'"' -f2)
 
 if ! secret=$(kubectl --context "$ENV" -n kong get secret aws-wildcard-tls -o json 2>/dev/null); then

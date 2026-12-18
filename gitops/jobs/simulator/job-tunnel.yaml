@@ -3,7 +3,7 @@
 # Every ride's trace then starts with a `kong` span, and every request carries an X-Request-ID.
 #
 # Run (hub, ~/uber-lite; prod only: dev has no tunnel to api.shus.world):
-#   make sim-api MIN=10       or   tools/sim.sh api 10 [extra simulator flags]
+#   make sim-api MIN=10       or   tools/ops/sim.sh api 10 [extra simulator flags]
 # The script swaps in the newest ECR image and the duration, then applies this file.
 #
 # Rate limit: rl-drivers allows 30 requests/minute per client IP, and all of this Job's traffic leaves through

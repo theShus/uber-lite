@@ -1,5 +1,5 @@
 # promtool test rules slo.test.yaml: the chart's SLO rules (19.5), rendered from values.yaml into
-# slo.rules.yaml by tools/check-rules.sh. One sample a minute; 'a+bxn' is n+1 values from a, adding b each time.
+# slo.rules.yaml by tools/ci/check-rules.sh. One sample a minute; 'a+bxn' is n+1 values from a, adding b each time.
 # The expected annotations are whole sentences, compared exactly: they don't fit 160 columns.
 # yamllint disable rule:line-length
 rule_files:

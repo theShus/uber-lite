@@ -3,7 +3,7 @@
 # so cert-manager finds a valid certificate and doesn't order a new one (16.4 §2).
 set -euo pipefail
 ENV=${1:?usage: tls-restore.sh <qa|prod>}
-cd "$(dirname "$0")/.."
+cd "$(git rev-parse --show-toplevel)"
 BUCKET=$(grep bucket infra/terraform/backend.hcl | cut -d'"' -f2)
 KEY="tls/$ENV/aws-wildcard-tls.json"
 

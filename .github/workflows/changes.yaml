@@ -43,8 +43,8 @@ jobs:
             notification-service: ['apps/notification-service/**']
             simulator: ['apps/simulator/**']
             build: ['.github/workflows/build-image.yaml']   # how images are built changed: rebuild them all
-            ci: ['.github/**', 'tools/ci/**', 'tools/validate-chart.sh', 'tools/check-rules.sh']   # re-run the checks, build nothing
-            chart: ['charts/**', 'gitops/apps/**', 'gitops/bootstrap/root/**', 'rendered/**', 'tools/render.sh']
+            ci: ['.github/**', 'tools/ci/**']   # re-run the checks, build nothing (every script CI runs lives in tools/ci/)
+            chart: ['charts/**', 'gitops/apps/**', 'gitops/bootstrap/root/**', 'rendered/**', 'tools/release/render.sh']
             terraform: ['infra/terraform/**']
             rules: ['gitops/platform/monitoring/**', 'gitops/platform/operators/kube-prometheus-stack/**', 'charts/microservice/**', 'gitops/apps/**']
 

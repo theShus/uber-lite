@@ -11,11 +11,11 @@ spec:
       name: letsencrypt-staging-account     # the ACME account's key (cert-manager creates it)
     solvers:
       - selector:
-          dnsZones: ["aws.shus.world"]
+          dnsZones: ["aws.uberlite.xyz"]
         dns01:
           route53:
             region: eu-central-1
-            hostedZoneID: Z09518931DCYGVVI5WZZO         # terraform -chdir=infra/terraform/dns output -raw zone_id
+            hostedZoneID: public-zone-id-placeholder   # the root Application patches the real ID in (Terraform -> root values -> kustomizePatches)
 ---
 apiVersion: cert-manager.io/v1
 kind: ClusterIssuer
@@ -30,8 +30,8 @@ spec:
       name: letsencrypt-prod-account
     solvers:
       - selector:
-          dnsZones: ["aws.shus.world"]
+          dnsZones: ["aws.uberlite.xyz"]
         dns01:
           route53:
             region: eu-central-1
-            hostedZoneID: Z09518931DCYGVVI5WZZO
+            hostedZoneID: public-zone-id-placeholder   # the root Application patches the real ID in (Terraform -> root values -> kustomizePatches)

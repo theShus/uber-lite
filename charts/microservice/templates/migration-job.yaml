@@ -1,3 +1,4 @@
+{{- /* Runs the database migrations once per sync, before the new pods start. */ -}}
 {{- if .Values.migration.enabled }}
 apiVersion: batch/v1
 kind: Job

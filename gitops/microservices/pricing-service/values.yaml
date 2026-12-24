@@ -1,3 +1,4 @@
+# Prices a ride. gRPC only, called by rider-api, no public name.
 image:
   repository: pricing-service
 

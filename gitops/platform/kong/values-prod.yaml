@@ -19,11 +19,15 @@ gateway:
     type: LoadBalancer
     loadBalancerClass: service.k8s.aws/nlb      # explicit owner: LBC, not the in-tree cloud controller
     annotations:
-    # service.beta.kubernetes.io/aws-load-balancer-scheme: internet-facing # allows public internet - this was before CF tunnel
-      # we no longer use a public NLB because of the CF tunnel pods; it is kept only for internal traffic now
+      # service.beta.kubernetes.io/aws-load-balancer-scheme: internet-facing # THIS FOR PUBLIC - allows public internet - this was before CF tunnel
+      # ---
+      # we no longer use a public NLB because of the CF tunnel pods
+      # Internal: only addresses inside the VPC. cloudflared reaches Kong through it, by its name in the private DNS zone.
       service.beta.kubernetes.io/aws-load-balancer-scheme: internal
       service.beta.kubernetes.io/aws-load-balancer-nlb-target-type: ip # send directly to pod ips, not instance through NodePort
-      service.beta.kubernetes.io/aws-load-balancer-target-group-attributes: preserve_client_ip.enabled=true,deregistration_delay.timeout_seconds=30
+      # Client IP preservation off: with it on, a Kong pod on the same node as the cloudflared pod answers it directly
+      # instead of through the NLB, and the connection resets. The real client is in CF-Connecting-IP anyway (env below).
+      service.beta.kubernetes.io/aws-load-balancer-target-group-attributes: preserve_client_ip.enabled=false,deregistration_delay.timeout_seconds=30
       service.beta.kubernetes.io/aws-load-balancer-healthcheck-protocol: http
       service.beta.kubernetes.io/aws-load-balancer-healthcheck-port: "8100"
       service.beta.kubernetes.io/aws-load-balancer-healthcheck-path: /status/ready

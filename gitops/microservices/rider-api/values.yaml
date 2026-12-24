@@ -1,3 +1,4 @@
+# The riders' REST API: takes a ride request, gets a price from pricing-service (gRPC), sends ride.requested to Kafka.
 image:
   repository: rider-api
 

@@ -7,7 +7,7 @@ source "$(git rev-parse --show-toplevel)/tools/lib.sh"; need aws kubectl
 ENV=${1:?usage: tls-restore.sh <qa|prod>}
 cd "$(git rev-parse --show-toplevel)"
 BUCKET=$(grep bucket infra/terraform/backend.hcl | cut -d'"' -f2)
-KEY="tls/$ENV/aws-wildcard-tls.json"
+KEY="tls/$ENV/aws.uberlite.xyz.json"   # named after the zone: a certificate for another domain is never restored
 
 if ! aws s3api head-object --bucket "$BUCKET" --key "$KEY" >/dev/null 2>&1; then
   echo "== no saved certificate for $ENV: cert-manager will issue a new one"; exit 0

@@ -139,6 +139,16 @@ spec:
     - repoURL: https://github.com/theShus/uber-lite.git
       targetRevision: main
       path: gitops/platform/cert-manager/resources
+      kustomize:
+        patches:
+          - patch: |-
+              - op: replace
+                path: /spec/acme/solvers/0/dns01/route53/hostedZoneID
+                value: "<public-zone-id>"
+            target:
+              group: cert-manager.io
+              kind: ClusterIssuer
+              version: v1
   syncPolicy:
     automated:
       prune: true

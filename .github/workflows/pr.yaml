@@ -1,3 +1,5 @@
+# Runs on every PR to main: finds what changed, then tests and builds only that. Pushes nothing.
+# Branch protection waits for one job, ci-ok.
 name: pr
 
 on:

@@ -22,7 +22,7 @@ spec:
       namespace: kong
       sectionName: https
   hostnames:
-    - api.dev.shus.world
+    - api.dev.uberlite.xyz
   rules:
     - matches:
         - path:

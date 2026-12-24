@@ -1,3 +1,4 @@
+{{- /* The service's settings (env: in its values), loaded into the pods as environment variables. */ -}}
 apiVersion: v1
 kind: ConfigMap
 metadata:

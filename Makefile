@@ -75,9 +75,9 @@ data-down: data-init ## destroy RDS for ENV
 	$(TF) -chdir=$(DATA_DIR) destroy -input=false -auto-approve -var-file=$(ENV).tfvars -var state_bucket=$(BUCKET)
 
 # ---- up ----------------------------------------------------------------------
-# network with fck-nat; tf-apply-safe refuses if the plan deletes anything
-network-up: tf-init-network ## the shared VPC with fck-nat
-	tools/aws/tf-apply-safe.sh $(TF_DIR)/network -var nat_mode=instance
+# network; tf-apply-safe refuses if the plan deletes anything
+network-up: tf-init-network ## the shared VPC: subnets, NAT gateway, private DNS zone
+	tools/aws/tf-apply-safe.sh $(TF_DIR)/network
 
 # the cluster for ENV, then a kube context named after ENV (prod / qa)
 eks-up: eks-init ## the EKS cluster for ENV, plus its kube context

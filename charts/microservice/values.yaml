@@ -133,8 +133,8 @@ route:
     sectionName: https               # listener for the internal names
     publicSectionName: https-public  # listener for the public names (S17 adds it to the Gateway)
   hostnames:
-    public: []                       # what Cloudflare sends: api.shus.world
-    internal: []                     # what private DNS knows: api.aws.shus.world
+    public: []                       # what Cloudflare sends: api.uberlite.xyz
+    internal: []                     # what private DNS knows: api.aws.uberlite.xyz
   pathPrefixes: ["/"]
   annotations: {}
 

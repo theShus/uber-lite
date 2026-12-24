@@ -17,6 +17,7 @@ cluster: # gotten from terraform in prod, pulls data from values-prod.yaml (  in
   region: eu-central-1
   vpcId: ""
   dbMasterSecretArn: ""
+  publicZoneId: ""
   logsBucket: ""
   tracesBucket: ""
 
@@ -64,6 +65,13 @@ components:
     chart: {repo: https://charts.jetstack.io, name: cert-manager, version: v1.21.2}
     values: [values.yaml]
     resources: resources                       # the ClusterIssuers, sync wave 1: after the chart, they need its CRDs and webhook
+    kustomizePatches:
+      - target: {group: cert-manager.io, version: v1, kind: ClusterIssuer} # no name: both issuers, staging and prod
+        # ID of the public Route 53 zone: terraform dns layer (output zone_id) -> argocd/main.tf -> cluster.publicZoneId -> here
+        patch: |-
+          - op: replace
+            path: /spec/acme/solvers/0/dns01/route53/hostedZoneID
+            value: "{{ .Values.cluster.publicZoneId }}"
 
   # Chart: ESO (external secret operator) for syncing AWS secrets + CRDs: ExternalSecret, SecretStore, ClusterSecretStore, Password (generator)
   # Resources: ClusterSecretStore resources connecting ESO to AWS Secrets Manager and Parameter Store

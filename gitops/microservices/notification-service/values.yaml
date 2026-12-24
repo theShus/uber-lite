@@ -1,3 +1,4 @@
+# Reads notification.requested and notifies the rider and the driver.
 # notification-service: the same in every environment
 image:
   repository: notification-service

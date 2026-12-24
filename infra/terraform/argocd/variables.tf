@@ -3,6 +3,7 @@ variable "region" {
   default = "eu-central-1"
 }
 
+# VALUE: argocd/terraform.tfvars on the hub (gitignored), written by make argocd-init (repo_url too)
 variable "state_bucket" { type = string }
 
 variable "repo_url" {
@@ -21,6 +22,7 @@ variable "argocd_chart_version" {
   default     = "10.10.5"
 }
 
+# VALUE: make up REVISION=...
 variable "revision" {
   description = "Branch, tag or commit the root apps and the services follow. main, or dev to test before a merge: make up REVISION=dev"
   type        = string
@@ -32,6 +34,7 @@ variable "revision" {
 # Comma-separated list of spoke environments that prod's Argo CD will also manage
 # Why a plain string instead of a Terraform list? Because Make passes it from the command line
 # as `-var spokes=qa`, and strings avoid ugly shell quoting. Empty string "" means prod only.
+# VALUE: the Makefile: "qa" when the ul-qa cluster is running, otherwise ""
 variable "spokes" {
   description = "Comma-separated environments this Argo CD also manages (our qa). default empty because prod only"
   type        = string

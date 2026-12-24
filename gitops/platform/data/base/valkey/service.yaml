@@ -1,3 +1,4 @@
+# Valkey's name in the cluster: valkey.data
 apiVersion: v1
 kind: Service
 metadata:

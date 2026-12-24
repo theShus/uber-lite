@@ -1,11 +1,16 @@
 # cert-manager chart v1.21.2
 crds:
   enabled: true                 # the chart installs and upgrades its CRDs
+# Before it tells Let's Encrypt "go look", cert-manager checks that the TXT record is visible. It runs inside the VPC, where
+# the private aws.uberlite.xyz zone answers and doesn't have that record. So it must ask public DNS servers, and only them.
+dns01RecursiveNameserversOnly: true
+dns01RecursiveNameservers: "1.1.1.1:53,8.8.8.8:53"
 config:
   apiVersion: controller.config.cert-manager.io/v1alpha1
   kind: ControllerConfiguration
   gatewayAPI:
-    enabled: true               # watch Gateways (gateway-shim); needs the Gateway API CRDs first
+    # true = watch Gateways (gateway-shim) and make certificates from their annotation. That was before S17.
+    enabled: false              # our certificate is an explicit Certificate object (kong/resources/prod/certificate.yaml)
 resources:
   requests: {cpu: 20m, memory: 64Mi}
   limits: {memory: 256Mi}

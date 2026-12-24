@@ -21,8 +21,12 @@ spec:
     - name: uber-lite
       namespace: kong
       sectionName: https
+    - name: uber-lite
+      namespace: kong
+      sectionName: https-public
   hostnames:
-    - api.aws.shus.world
+    - api.uberlite.xyz
+    - api.aws.uberlite.xyz
   rules:
     - matches:
         - path:

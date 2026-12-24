@@ -2,21 +2,6 @@ apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 commonAnnotations:
   argocd.argoproj.io/sync-wave: "1"   # after Kong and its controller (wave 0)
-
 resources:
   - ../base
-
-patches:
-  - target:
-      kind: Gateway
-      name: uber-lite
-    patch: |-
-      - op: replace
-        path: /spec/listeners/0/hostname
-        value: "*.dev.shus.world"
-      - op: replace
-        path: /spec/listeners/1/hostname
-        value: "*.dev.shus.world"
-      - op: replace
-        path: /spec/listeners/1/tls/certificateRefs/0/name
-        value: "dev-wildcard-tls"
+  - gateway.yaml

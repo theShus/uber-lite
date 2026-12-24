@@ -1,3 +1,4 @@
+# dev only: Postgres in the cluster, run by the CloudNativePG operator. qa and prod use RDS (infra/terraform/data).
 apiVersion: postgresql.cnpg.io/v1
 kind: Cluster
 metadata:

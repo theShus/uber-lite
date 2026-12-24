@@ -68,7 +68,7 @@ for env in "${envs[@]}"; do
       args=(-f gitops/bootstrap/root/values-dev.yaml --set revision=dev)   # as gitops/bootstrap/dev/root.yaml
     else
       args=(--set env="$env" --set-string cluster.name="ul-$env"
-        --set-string cluster.vpcId='<vpc-id>' --set-string cluster.dbMasterSecretArn='<db-master-secret-arn>')
+        --set-string cluster.vpcId='<vpc-id>' --set-string cluster.publicZoneId='<public-zone-id>' --set-string cluster.dbMasterSecretArn='<db-master-secret-arn>')
       if [ "$env" = prod ]; then
         args+=(--set home=true --set-string cluster.logsBucket='<loki-bucket>' --set-string cluster.tracesBucket='<tempo-bucket>')
       else

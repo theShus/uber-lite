@@ -10,7 +10,9 @@ sources:
   - gateway-grpcroute
 policy: sync  # this is what the extDns controller can do, create-only, upsert-only (create and update), sync (create, update, delete records)
 registry: txt # writes who made the record in the txt field
-domainFilters: ["aws.shus.world"] # we make DNS records FROM KONG ROUTES, that match this root, our api.aws.shus.world will make the api record in HostedZone
+extraArgs:
+  - --aws-zone-type=private     # there is a public zone with the same name: internal addresses never go there
+domainFilters: ["aws.uberlite.xyz"] # we make DNS records FROM KONG ROUTES, that match this root, our api.aws.uberlite.xyz will make the api record in HostedZone
 serviceAccount:
   name: external-dns           # must match the Pod Identity association (pod-identity.tf)
 resources:

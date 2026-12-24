@@ -1,3 +1,4 @@
+# Reads ride.matched, runs the trip, sends trip.completed.
 # trip-service: the same in every environment
 image:
   repository: trip-service

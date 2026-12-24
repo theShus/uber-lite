@@ -9,8 +9,8 @@ source "$(git rev-parse --show-toplevel)/tools/lib.sh"; need kubectl openssl
 ENV=${1:?usage: selfsigned-tls.sh <dev|qa|prod> [--force]}
 FORCE=${2:-}
 case "$ENV" in
-  dev)     ZONE=dev.shus.world SECRET=dev-wildcard-tls ;;
-  qa|prod) ZONE=aws.shus.world SECRET=aws-wildcard-tls ;;   # prod normally gets its certificate from cert-manager
+  dev)     ZONE=dev.uberlite.xyz SECRET=dev-wildcard-tls ;;
+  qa|prod) ZONE=aws.uberlite.xyz SECRET=aws-wildcard-tls ;;   # prod normally gets its certificate from cert-manager
   *) echo "unknown env '$ENV'"; exit 1 ;;
 esac
 k() { kubectl --context "$ENV" "$@"; }

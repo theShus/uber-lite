@@ -1,6 +1,23 @@
 # simulator
 
-The load generator: simulated **drivers** drive around Berlin and send their positions to driver-api, and simulated **riders** request rides from rider-api. It's a one-off command (a Job in Kubernetes), not a server.
+The load generator: simulated **drivers** drive around Berlin and send their positions to driver-api, and simulated **riders** request rides from rider-api. It runs in two ways, from the same image:
+
+| | How it starts | For |
+|---|---|---|
+| `python -m app.simulate` | a Job: a fixed size, a fixed end, a summary | tests, `make sim-api` |
+| `python -m app.control` | a Deployment: a small server, and you change the size while it runs | the slider on live-map |
+
+## The server (`app.control`)
+`GET /load` says how many people there are, `PUT /load {"users": 400}` changes it. Three of four are drivers. It starts with nobody, and `MAX_MINUTES` (15) after the last change everybody leaves, so a forgotten slider doesn't keep extra nodes running.
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `MAX_USERS` | 1000 | the slider's end. 1000 people are about 250 positions and 8 orders a second |
+| `MAX_MINUTES` | 15 | |
+| `PING_INTERVAL_SECONDS` | 3 | 20 positions a minute per driver. Kong allows 30 per phone (`X-Device-Id`) |
+| `RIDE_INTERVAL_SECONDS` | 30 | |
+
+Everything below is about the Job.
 
 ## Run it
 ```bash

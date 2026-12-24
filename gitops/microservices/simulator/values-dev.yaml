@@ -1,0 +1,12 @@
+# dev: straight to the Services, dev has no Cloudflare in front
+image:
+  tag: dev
+
+env:
+  RIDER_API: http://rider-api
+  DRIVER_API: http://driver-api
+
+networkPolicy:
+  allowTo:
+    - {podName: rider-api, port: 8080}
+    - {podName: driver-api, port: 8080}

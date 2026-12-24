@@ -3,7 +3,8 @@
 apiVersion: configuration.konghq.com/v1
 config:
   fault_tolerant: true
-  limit_by: ip
+  header_name: X-Device-Id
+  limit_by: header
   minute: 30
   policy: redis
   redis:

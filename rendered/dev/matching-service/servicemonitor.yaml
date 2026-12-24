@@ -23,7 +23,7 @@ spec:
   endpoints:
     - port: http                     # the Service's port NAME, not a number
       path: /metrics
-      interval: 30s
+      interval: 10s
       relabelings:
         # a constant label on every series from this target: alerts route by owner (19.5)
         - targetLabel: team

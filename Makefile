@@ -196,6 +196,13 @@ render: ## write rendered/ (SVC=rider-api ENV=prod for one)
 
 .PHONY: render
 
+# ---- live-map -----------------------------------------------------------------
+# prod: https://map.uberlite.xyz. Works with no cluster too: add ?demo to the address (invented numbers)
+map: ## open live-map without a tunnel, on port 8090 of this machine (ENV=dev)
+	kubectl --context $(ENV) -n uber-lite port-forward --address 0.0.0.0 svc/live-map 8090:80
+
+.PHONY: map
+
 # ---- hub and dev (phase 2, S04) -----------------------------------------------
 lint-sh: ## shellcheck every script in tools/
 	shellcheck -x tools/*.sh tools/*/*.sh

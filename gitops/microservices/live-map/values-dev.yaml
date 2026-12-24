@@ -1,0 +1,7 @@
+# dev has no route to it: make map ENV=dev opens a port-forward
+image:
+  tag: dev
+
+env:
+  ENVIRONMENT: dev
+  EDGE: "false"                        # no Cloudflare, tunnel or NLB here: the map draws them faded

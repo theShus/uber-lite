@@ -1,0 +1,113 @@
+---
+# Source: microservice/templates/deployment.yaml
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: simulator
+  labels:
+    app.kubernetes.io/name: simulator
+    app.kubernetes.io/instance: simulator
+    app.kubernetes.io/version: "dev"
+    app.kubernetes.io/part-of: uber-lite
+    app.kubernetes.io/managed-by: Helm
+    helm.sh/chart: microservice-0.14.0
+spec:
+  # replicas: 1 # FIELD PUT IN IF FOR HPA/KEDA
+  replicas: 1 # <-- this is off if we have HPA or KEDA enabled
+  revisionHistoryLimit: 5
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: simulator
+      app.kubernetes.io/instance: simulator
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: simulator
+        app.kubernetes.io/instance: simulator
+        app.kubernetes.io/version: "dev"
+        app.kubernetes.io/part-of: uber-lite
+        app.kubernetes.io/managed-by: Helm
+        helm.sh/chart: microservice-0.14.0
+      annotations:
+        checksum/config: c9564eb0b3031d8414c6dad07af05eeab5a012c9f927ef6d538816232bddb938
+        # /tmp is scratch space: Cluster Autoscaler may drain the node anyway (22.1 §4). Karpenter doesn't ask.
+        cluster-autoscaler.kubernetes.io/safe-to-evict-local-volumes: tmp
+    spec:
+      serviceAccountName: simulator
+      automountServiceAccountToken: false
+      terminationGracePeriodSeconds: 30
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: topology.kubernetes.io/zone
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels:
+              app.kubernetes.io/name: simulator
+              app.kubernetes.io/instance: simulator
+          matchLabelKeys: ["pod-template-hash"]
+      containers:
+        - name: app
+          image: simulator:dev
+          imagePullPolicy: IfNotPresent
+          command:
+            - python
+            - -m
+            - app.control
+          ports:
+            - name: http
+              containerPort: 8080
+          envFrom:
+            - configMapRef:
+                name: simulator
+          resources:
+            limits:
+              memory: 192Mi
+            requests:
+              cpu: 200m
+              memory: 192Mi
+          startupProbe:
+            failureThreshold: 15
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 2
+          readinessProbe:
+            failureThreshold: 2
+            httpGet:
+              path: /readyz
+              port: http
+            periodSeconds: 5
+          livenessProbe:
+            failureThreshold: 3
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 10
+            timeoutSeconds: 2
+          lifecycle:
+            preStop:
+              sleep:
+                seconds: 5
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: tmp
+          emptyDir:
+            sizeLimit: 64Mi

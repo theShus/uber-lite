@@ -33,3 +33,7 @@ slos:
     sli:
       errors: {metric: payments_total, matchers: 'result="failed"'}
       total: {metric: payments_total, matchers: 'result=~"charged|failed"'}
+
+metrics:
+  serviceMonitor:
+    interval: 10s                      # live-map shows these numbers moving

@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>uber-lite live map</title>
+<link rel="icon" href="icon.svg">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <div class="name">
+    <h1>uber-lite</h1>
+    <p id="status">Connecting</p>
+  </div>
+  <dl id="totals"></dl>
+  <button id="pause" type="button">Pause</button>
+</header>
+
+<main>
+  <svg id="map" viewBox="0 0 1440 552" role="group" aria-label="How requests and messages move through the cluster. Every stop can be selected for details."></svg>
+</main>
+
+<section class="deck">
+  <form id="load" aria-label="Load">
+    <div class="people">
+      <label for="users">People using the app</label>
+      <output id="users-out" for="users">0</output>
+    </div>
+    <input id="users" type="range" min="0" max="1000" step="25" value="0">
+    <div class="presets">
+      <button type="button" data-share="0.1">Quiet evening</button>
+      <button type="button" data-share="0.8">Rush hour</button>
+      <button type="button" data-share="0">Send everyone home</button>
+    </div>
+    <p id="load-note" aria-live="polite"></p>
+  </form>
+
+  <figure id="chart" aria-label="The last ten minutes: people, messages waiting, and pods"></figure>
+
+  <aside id="side" aria-live="polite">
+    <h2 id="side-title">What just happened</h2>
+    <div id="side-body"></div>
+  </aside>
+</section>
+<script type="module" src="app.js"></script>
+</body>
+</html>

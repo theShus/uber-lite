@@ -32,3 +32,7 @@ route:
     sectionName: https
 
 team: rides
+
+metrics:
+  serviceMonitor:
+    interval: 10s                      # live-map shows these numbers moving

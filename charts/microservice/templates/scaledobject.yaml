@@ -1,3 +1,4 @@
+{{- /* KEDA: scales on something outside the pod (Kafka lag, a Prometheus query). It creates the HPA itself. */ -}}
 {{- if and .Values.keda.enabled .Values.autoscaling.enabled }}
 {{- fail "keda.enabled and autoscaling.enabled exclude each other: KEDA creates and owns its own HPA (21.4)" }}
 {{- end }}

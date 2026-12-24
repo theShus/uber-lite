@@ -1,3 +1,4 @@
+# The drivers' REST API: takes location pings and sends them to Kafka (driver.locations).
 image:
   repository: driver-api
 

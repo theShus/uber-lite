@@ -1,3 +1,4 @@
+# Runs after a merge to main: builds the changed services, pushes them to ECR and signs them.
 name: main
 
 on:

@@ -5,6 +5,7 @@ variable "domain" {
   default = "uberlite.xyz"
 }
 
+# VALUE: tunnel/terraform.tfvars on the hub (gitignored)
 variable "cloudflare_account_id" { type = string }
 
 variable "env" {
@@ -14,8 +15,8 @@ variable "env" {
 
 
 # ---- Cloudflare Access in front of Argo CD's UI ------------------------
-# Emails and account IDs live only in terraform.tfvars (gitignored): they stay out of the public repo.
-# What stays there: cloudflare_account_id, access_emails, google_idp_id.
+# Emails and account IDs stay out of the public repo: look for VALUE below.
+# The Cloudflare API token isn't a variable at all: versions.tf reads it from Parameter Store.
 
 # Zero Trust organization name: <team>.cloudflareaccess.com hosts the login page and
 # the public keys cloudflared uses to check Access tokens (main.tf, origin_request.access).
@@ -27,9 +28,11 @@ variable "cloudflare_team_name" {
 
 # Who may open Argo CD's UI. Google proves who you are; this list decides whether you get in.
 
+# VALUE: tunnel/terraform.tfvars on the hub (gitignored)
 variable "access_emails" { type = list(string) }
 
 # The Google identity provider, created by hand in Zero Trust → Integrations → Identity providers,
 # so its client secret never lands in Git or in this layer's state.
 
+# VALUE: tunnel/terraform.tfvars on the hub (gitignored)
 variable "google_idp_id" { type = string }

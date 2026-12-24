@@ -1,3 +1,5 @@
+# The tunnel's end inside the cluster: two pods that connect OUT to Cloudflare, so no port is open to the internet.
+# Which hostname goes where is not here: infra/terraform/tunnel/main.tf.
 apiVersion: apps/v1
 kind: Deployment
 metadata:

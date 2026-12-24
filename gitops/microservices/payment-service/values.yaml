@@ -1,3 +1,4 @@
+# Reads trip.completed, charges the rider through a fake payment provider, sends payment.settled.
 image:
   repository: payment-service
 env:

@@ -1,3 +1,5 @@
+# The cost guard: every night a Lambda lists what still runs in AWS and e-mails it (SNS). It only reports, it deletes nothing.
+
 locals {
   name = "ul-guard"
 }

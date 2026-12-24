@@ -1,3 +1,4 @@
+# Valkey (Redis): driver positions for matching, and Kong's rate-limit counters. One pod with its own volume.
 apiVersion: apps/v1
 kind: StatefulSet
 metadata:

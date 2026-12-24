@@ -1,3 +1,4 @@
+# Tells Prometheus to scrape the Kafka pods.
 apiVersion: monitoring.coreos.com/v1
 kind: PodMonitor
 metadata:

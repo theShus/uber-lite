@@ -1,4 +1,6 @@
-# main.tf
+# How CI gets into AWS without a stored key: GitHub signs a token (OIDC), AWS trusts it and gives the push role.
+# Also the ECR repositories, one per service.
+
 resource "aws_iam_openid_connect_provider" "github" {
   url            = "https://token.actions.githubusercontent.com"
   client_id_list = ["sts.amazonaws.com"]

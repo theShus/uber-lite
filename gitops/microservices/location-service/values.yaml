@@ -1,3 +1,4 @@
+# Reads driver.locations from Kafka and keeps every driver's last position in Valkey.
 image:
   repository: location-service
 

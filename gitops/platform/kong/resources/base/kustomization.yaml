@@ -1,3 +1,4 @@
+# Shared by dev and prod. Each environment adds its own Gateway next to this folder (../dev, ../prod).
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 resources:

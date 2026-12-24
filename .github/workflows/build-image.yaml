@@ -1,3 +1,4 @@
+# One service's image: build, scan with Trivy and, only from main, push and sign. Called by pr.yaml and main.yaml.
 name: build-image
 
 on:

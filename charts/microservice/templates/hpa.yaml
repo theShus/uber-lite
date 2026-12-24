@@ -1,3 +1,4 @@
+{{- /* Scales on CPU. A service uses this OR KEDA (scaledobject.yaml), never both. */ -}}
 {{- if .Values.autoscaling.enabled }}
 apiVersion: autoscaling/v2
 kind: HorizontalPodAutoscaler

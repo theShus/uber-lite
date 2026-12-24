@@ -1,3 +1,6 @@
+# RDS Postgres for one environment: one server, one database and one login per service.
+# The logins are in secrets.tf, the users themselves are created by gitops/platform/rds-bootstrap.
+
 data "terraform_remote_state" "network" {
   backend = "s3"
   config  = { bucket = var.state_bucket, key = "network/terraform.tfstate", region = var.region }

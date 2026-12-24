@@ -1,3 +1,4 @@
+# Alerts about the platform itself, not about one service.
 apiVersion: monitoring.coreos.com/v1
 kind: PrometheusRule
 metadata:

@@ -1,3 +1,4 @@
+# RED = Rate, Errors, Duration, for every service. Precomputed (recording rules), so dashboards and alerts stay fast.
 apiVersion: monitoring.coreos.com/v1
 kind: PrometheusRule
 metadata:

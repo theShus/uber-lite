@@ -1,3 +1,4 @@
+{{- /* One stable address (ClusterIP) in front of the pods. Kong and the other services call this. */ -}}
 apiVersion: v1
 kind: Service
 metadata:

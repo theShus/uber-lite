@@ -1,3 +1,4 @@
+{{- /* Only recommends CPU and memory requests (updateMode Off): it changes nothing by itself. */ -}}
 {{- if .Values.vpa.enabled }}
 {{- /* the HPA's CPU utilization is relative to the CPU request: a VPA that changes that request would fight it (21.7 §2) */}}
 {{- if and .Values.autoscaling.enabled (ne .Values.vpa.updateMode "Off") (has "cpu" .Values.vpa.controlledResources) }}

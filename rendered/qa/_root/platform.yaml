@@ -39,53 +39,6 @@ spec:
 apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:
-  name: db-qa
-  namespace: argocd
-  labels:
-    uber-lite/env: qa
-    uber-lite/layer: platform
-  annotations:
-    argocd.argoproj.io/sync-wave: "4"
-spec:
-  project: platform # <-- THIS IS HOW THE AppProject FINDS THE APP
-  destination:
-    server: <qa-cluster-api-endpoint>
-    namespace: data
-  source:
-    repoURL: https://github.com/theShus/uber-lite.git
-    targetRevision: main
-    path: gitops/platform/secrets/db
-    kustomize:
-      patches:
-        - patch: |-
-            - op: replace
-              path: /spec/dataFrom/0/extract/key
-              value: "<db-master-secret-arn>"
-          target:
-            group: external-secrets.io
-            kind: ExternalSecret
-            name: rds-master
-            version: v1
-  syncPolicy:
-    automated:
-      prune: true
-      selfHeal: true
-    syncOptions:
-      - CreateNamespace=true
-      - ServerSideApply=true              # big CRDs don't fit client-side apply's annotation
-      - SkipDryRunOnMissingResource=true  # custom resources whose CRDs arrive in the same sync
-    retry:
-      limit: 10
-      backoff:
-        duration: 10s
-        factor: 2
-        maxDuration: 3m
-
----
-# Source: root/templates/platform.yaml
-apiVersion: argoproj.io/v1alpha1
-kind: Application
-metadata:
   name: external-secrets-qa
   namespace: argocd
   labels:
@@ -105,7 +58,7 @@ spec:
       helm:
         releaseName: external-secrets            # not the Application's name: resource names derive from it
         valueFiles:
-          - $values/gitops/platform/operators/external-secrets/values.yaml
+          - $values/gitops/platform/external-secrets/values.yaml
     - repoURL: https://github.com/theShus/uber-lite.git
       targetRevision: main
       ref: values
@@ -148,7 +101,7 @@ spec:
       helm:
         releaseName: karpenter            # not the Application's name: resource names derive from it
         valueFiles:
-          - $values/gitops/platform/operators/karpenter/values.yaml
+          - $values/gitops/platform/karpenter/values.yaml
         parameters:
           - name: controller.env[0].name
             value: "AWS_REGION"
@@ -196,7 +149,7 @@ spec:
   source:
     repoURL: https://github.com/theShus/uber-lite.git
     targetRevision: main
-    path: gitops/platform/karpenter-nodes
+    path: gitops/platform/karpenter/resources
     kustomize:
       patches:
         - patch: |-
@@ -253,7 +206,7 @@ spec:
       helm:
         releaseName: keda            # not the Application's name: resource names derive from it
         valueFiles:
-          - $values/gitops/platform/operators/keda/values.yaml
+          - $values/gitops/platform/keda/values.yaml
     - repoURL: https://github.com/theShus/uber-lite.git
       targetRevision: main
       ref: values
@@ -366,6 +319,53 @@ spec:
 apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:
+  name: rds-bootstrap-qa
+  namespace: argocd
+  labels:
+    uber-lite/env: qa
+    uber-lite/layer: platform
+  annotations:
+    argocd.argoproj.io/sync-wave: "4"
+spec:
+  project: platform # <-- THIS IS HOW THE AppProject FINDS THE APP
+  destination:
+    server: <qa-cluster-api-endpoint>
+    namespace: data
+  source:
+    repoURL: https://github.com/theShus/uber-lite.git
+    targetRevision: main
+    path: gitops/platform/rds-bootstrap
+    kustomize:
+      patches:
+        - patch: |-
+            - op: replace
+              path: /spec/dataFrom/0/extract/key
+              value: "<db-master-secret-arn>"
+          target:
+            group: external-secrets.io
+            kind: ExternalSecret
+            name: rds-master
+            version: v1
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+      - ServerSideApply=true              # big CRDs don't fit client-side apply's annotation
+      - SkipDryRunOnMissingResource=true  # custom resources whose CRDs arrive in the same sync
+    retry:
+      limit: 10
+      backoff:
+        duration: 10s
+        factor: 2
+        maxDuration: 3m
+
+---
+# Source: root/templates/platform.yaml
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
   name: reloader-qa
   namespace: argocd
   labels:
@@ -385,7 +385,7 @@ spec:
       helm:
         releaseName: reloader            # not the Application's name: resource names derive from it
         valueFiles:
-          - $values/gitops/platform/operators/reloader/values.yaml
+          - $values/gitops/platform/reloader/values.yaml
     - repoURL: https://github.com/theShus/uber-lite.git
       targetRevision: main
       ref: values
@@ -424,7 +424,7 @@ spec:
   source:
     repoURL: https://github.com/theShus/uber-lite.git
     targetRevision: main
-    path: gitops/platform/secrets/stores/qa
+    path: gitops/platform/external-secrets/resources/qa
   syncPolicy:
     automated:
       prune: true
@@ -500,7 +500,7 @@ spec:
       helm:
         releaseName: strimzi            # not the Application's name: resource names derive from it
         valueFiles:
-          - $values/gitops/platform/operators/strimzi/values.yaml
+          - $values/gitops/platform/strimzi/values.yaml
     - repoURL: https://github.com/theShus/uber-lite.git
       targetRevision: main
       ref: values

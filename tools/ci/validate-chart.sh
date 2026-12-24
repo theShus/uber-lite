@@ -15,7 +15,7 @@ helm unittest charts/microservice   # once: the unit tests don't depend on the e
 
 for env in "${envs[@]}"; do
   mkdir -p "$out/$env"
-  for dir in gitops/apps/*/; do
+  for dir in gitops/microservices/*/; do
     svc=$(basename "$dir")
     files=(-f "$dir/values.yaml")
     [ -f "$dir/values-$env.yaml" ] && files+=(-f "$dir/values-$env.yaml")

@@ -4,4 +4,4 @@ namespace: headroom
 resources:
   - namespace.yaml
 components:
-  - ../../../components/namespace-defaults   # default-deny + DNS, like every namespace; pause sends and takes nothing
+  - ../../components/namespace-defaults   # default-deny + DNS, like every namespace; pause sends and takes nothing

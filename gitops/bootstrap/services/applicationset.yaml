@@ -37,14 +37,14 @@ spec:
               # A service runs in an environment only if it has that environment's values file
               # this is used in case we want to make a new app pod, we can add only values-dev and it wont be made in qa or prod
               files:
-                - path: 'gitops/apps/*/values-{{ index .metadata.labels "uber-lite/env" }}.yaml'
+                - path: 'gitops/microservices/*/values-{{ index .metadata.labels "uber-lite/env" }}.yaml'
 
   template:
     metadata:
       name: '{{ .path.basename }}-{{ index .metadata.labels "uber-lite/env" }}'
       annotations:
         # only re-render apps when the chart or the service's folder changes, not with every push
-        argocd.argoproj.io/manifest-generate-paths: '.;/gitops/apps/{{ .path.basename }}'
+        argocd.argoproj.io/manifest-generate-paths: '.;/gitops/microservices/{{ .path.basename }}'
       labels:
         uber-lite/env: '{{ index .metadata.labels "uber-lite/env" }}'
         uber-lite/layer: services
@@ -57,8 +57,8 @@ spec:
         helm:
           releaseName: '{{ .path.basename }}'
           valueFiles:                            # relative to the chart's folder, inside this repository
-            - '../../gitops/apps/{{ .path.basename }}/values.yaml'
-            - '../../gitops/apps/{{ .path.basename }}/values-{{ index .metadata.labels "uber-lite/env" }}.yaml'
+            - '../../gitops/microservices/{{ .path.basename }}/values.yaml'
+            - '../../gitops/microservices/{{ .path.basename }}/values-{{ index .metadata.labels "uber-lite/env" }}.yaml'
           parameters:
             - name: image.repository             # dev: "rider-api" (a local image); qa/prod: <registry>/uber-lite/rider-api
               # <--- gotten from terraform input which is gotten from ci terra

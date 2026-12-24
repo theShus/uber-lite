@@ -17,7 +17,7 @@ configs:
     #
     # Two rules here:
     # 1. Still syncing = Progressing: Argo CD ignores hooks (like PostSync Jobs) when calculating
-    #    an app's health. Without this, db-prod turns Healthy as soon as its ExternalSecrets are
+    #    an app's health. Without this, rds-bootstrap-prod turns Healthy as soon as its ExternalSecrets are
     #    ready, starting wave 5 (microservices) while the db-bootstrap Job is still creating DB roles.
     # 2. Forward real child health: Once the sync finishes, pass the child's actual health status
     #    to the parent so the next sync-wave only starts when the current wave is truly Healthy.

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # check-rules.sh  Every alerting rule and the Alertmanager config, checked offline (19.5):
-#   1. the platform rules in gitops/platform/monitoring/base: promtool check, then their unit tests
+#   1. the platform rules in gitops/platform/monitoring/resources/base: promtool check, then their unit tests
 #   2. the chart's SLO rules, rendered for a test service: promtool check, then their unit tests
 #   3. every service's rules, as each environment renders them: promtool check
 #   4. the Alertmanager config: amtool check-config, then every route in tests/alert-routes.txt
@@ -11,11 +11,11 @@ source "$(git rev-parse --show-toplevel)/tools/lib.sh"; need helm yq promtool am
 root=$(git rev-parse --show-toplevel); cd "$root"
 out=$(mktemp -d); trap 'rm -rf "$out"' EXIT
 mon=gitops/platform/monitoring
-stack=gitops/platform/operators/kube-prometheus-stack/values.yaml   # alertmanager.config lives here
+stack=gitops/platform/monitoring/values.yaml   # alertmanager.config lives here
 slo=charts/microservice/tests/promtool
 
 echo "== platform rules"
-for f in "$mon"/base/*-rules.yaml; do
+for f in "$mon"/resources/base/*-rules.yaml; do
   yq '.spec' "$f" > "$mon/tests/$(basename "$f" -rules.yaml).rules.yaml"   # red-rules.yaml → red.rules.yaml
 done
 promtool check rules --lint=all "$mon"/tests/*.rules.yaml
@@ -32,7 +32,7 @@ promtool check rules --lint=all "$slo/slo.rules.yaml"
 promtool test rules "$slo/slo.test.yaml"
 
 echo "== every service's rules"
-for dir in gitops/apps/*/; do
+for dir in gitops/microservices/*/; do
   svc=$(basename "$dir")
   for env in dev qa prod; do
     files=(-f "$dir/values.yaml")

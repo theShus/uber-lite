@@ -4,4 +4,4 @@ namespace: kubeview
 resources:
   - namespace.yaml
 components:
-  - ../../../components/namespace-defaults
+  - ../../components/namespace-defaults

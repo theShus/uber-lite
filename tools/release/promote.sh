@@ -11,7 +11,7 @@ shift
 cd "$(git rev-parse --show-toplevel)"
 case $ENV in qa | prod) ;; *) echo "✗ promote to qa or prod (dev runs local builds)"; exit 1 ;; esac
 services=("$@")
-[ ${#services[@]} -gt 0 ] || mapfile -t services < <(ls gitops/apps)
+[ ${#services[@]} -gt 0 ] || mapfile -t services < <(ls gitops/microservices)
 
 newest_in_ecr() { # the newest image of uber-lite/$1 that carries a sha- tag
   aws ecr describe-images --repository-name "uber-lite/$1" --output json |
@@ -25,11 +25,11 @@ git switch -q -c "$branch" origin/main
 
 changed=()
 for svc in "${services[@]}"; do
-  file="gitops/apps/$svc/values-$ENV.yaml"
+  file="gitops/microservices/$svc/values-$ENV.yaml"
   if [ "$ENV" = qa ]; then
     digest=$(newest_in_ecr "$svc")
   else
-    digest=$(yq '.image.digest // ""' "gitops/apps/$svc/values-qa.yaml") # prod gets QA's tested digest
+    digest=$(yq '.image.digest // ""' "gitops/microservices/$svc/values-qa.yaml") # prod gets QA's tested digest
   fi
   [ -n "$digest" ] || { echo "✗ $svc: no digest to promote"; exit 1; }
   current=$(yq '.image.digest // ""' "$file")

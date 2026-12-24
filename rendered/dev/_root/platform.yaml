@@ -22,7 +22,7 @@ spec:
       helm:
         releaseName: cnpg            # not the Application's name: resource names derive from it
         valueFiles:
-          - $values/gitops/platform/operators/cnpg/values.yaml
+          - $values/gitops/platform/cnpg/values.yaml
     - repoURL: https://github.com/theShus/uber-lite.git
       targetRevision: main
       ref: values
@@ -97,7 +97,7 @@ spec:
   source:
     repoURL: https://github.com/theShus/uber-lite.git
     targetRevision: main
-    path: gitops/platform/gateway/dev
+    path: gitops/platform/kong/resources/dev
   syncPolicy:
     automated:
       prune: true
@@ -173,7 +173,7 @@ spec:
       helm:
         releaseName: keda            # not the Application's name: resource names derive from it
         valueFiles:
-          - $values/gitops/platform/operators/keda/values.yaml
+          - $values/gitops/platform/keda/values.yaml
     - repoURL: https://github.com/theShus/uber-lite.git
       targetRevision: main
       ref: values
@@ -228,8 +228,8 @@ spec:
       helm:
         releaseName: kong            # not the Application's name: resource names derive from it
         valueFiles:
-          - $values/gitops/platform/operators/kong/values.yaml
-          - $values/gitops/platform/operators/kong/values-dev.yaml
+          - $values/gitops/platform/kong/values.yaml
+          - $values/gitops/platform/kong/values-dev.yaml
     - repoURL: https://github.com/theShus/uber-lite.git
       targetRevision: main
       ref: values
@@ -287,7 +287,7 @@ spec:
       helm:
         releaseName: kube-prometheus-stack            # not the Application's name: resource names derive from it
         valueFiles:
-          - $values/gitops/platform/operators/kube-prometheus-stack/values.yaml
+          - $values/gitops/platform/monitoring/values.yaml
     - repoURL: https://github.com/theShus/uber-lite.git
       targetRevision: main
       ref: values
@@ -326,7 +326,7 @@ spec:
   source:
     repoURL: https://github.com/theShus/uber-lite.git
     targetRevision: main
-    path: gitops/platform/monitoring/dev
+    path: gitops/platform/monitoring/resources/dev
   syncPolicy:
     automated:
       prune: true
@@ -402,7 +402,7 @@ spec:
       helm:
         releaseName: prometheus-adapter            # not the Application's name: resource names derive from it
         valueFiles:
-          - $values/gitops/platform/monitoring/prometheus-adapter/values.yaml
+          - $values/gitops/platform/prometheus-adapter/values.yaml
     - repoURL: https://github.com/theShus/uber-lite.git
       targetRevision: main
       ref: values
@@ -486,7 +486,7 @@ spec:
       helm:
         releaseName: strimzi            # not the Application's name: resource names derive from it
         valueFiles:
-          - $values/gitops/platform/operators/strimzi/values.yaml
+          - $values/gitops/platform/strimzi/values.yaml
     - repoURL: https://github.com/theShus/uber-lite.git
       targetRevision: main
       ref: values

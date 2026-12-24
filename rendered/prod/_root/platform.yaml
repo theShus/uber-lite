@@ -22,7 +22,7 @@ spec:
       helm:
         releaseName: alloy            # not the Application's name: resource names derive from it
         valueFiles:
-          - $values/gitops/platform/operators/alloy/values.yaml
+          - $values/gitops/platform/alloy/values.yaml
         parameters:
           - name: alloy.extraEnv[0].name
             value: "CLUSTER"
@@ -132,7 +132,7 @@ spec:
       helm:
         releaseName: cert-manager            # not the Application's name: resource names derive from it
         valueFiles:
-          - $values/gitops/platform/operators/cert-manager/values.yaml
+          - $values/gitops/platform/cert-manager/values.yaml
     - repoURL: https://github.com/theShus/uber-lite.git
       targetRevision: main
       ref: values
@@ -207,7 +207,7 @@ spec:
   source:
     repoURL: https://github.com/theShus/uber-lite.git
     targetRevision: main
-    path: gitops/platform/secrets/cloudflared
+    path: gitops/platform/cloudflared/secret
   syncPolicy:
     automated:
       prune: true
@@ -243,7 +243,7 @@ spec:
   source:
     repoURL: https://github.com/theShus/uber-lite.git
     targetRevision: main
-    path: gitops/platform/cert-manager-cluster-issuers
+    path: gitops/platform/cert-manager/resources
   syncPolicy:
     automated:
       prune: true
@@ -280,53 +280,6 @@ spec:
     repoURL: https://github.com/theShus/uber-lite.git
     targetRevision: main
     path: gitops/platform/data/prod
-  syncPolicy:
-    automated:
-      prune: true
-      selfHeal: true
-    syncOptions:
-      - CreateNamespace=true
-      - ServerSideApply=true              # big CRDs don't fit client-side apply's annotation
-      - SkipDryRunOnMissingResource=true  # custom resources whose CRDs arrive in the same sync
-    retry:
-      limit: 10
-      backoff:
-        duration: 10s
-        factor: 2
-        maxDuration: 3m
-
----
-# Source: root/templates/platform.yaml
-apiVersion: argoproj.io/v1alpha1
-kind: Application
-metadata:
-  name: db-prod
-  namespace: argocd
-  labels:
-    uber-lite/env: prod
-    uber-lite/layer: platform
-  annotations:
-    argocd.argoproj.io/sync-wave: "4"
-spec:
-  project: platform # <-- THIS IS HOW THE AppProject FINDS THE APP
-  destination:
-    server: https://kubernetes.default.svc
-    namespace: data
-  source:
-    repoURL: https://github.com/theShus/uber-lite.git
-    targetRevision: main
-    path: gitops/platform/secrets/db
-    kustomize:
-      patches:
-        - patch: |-
-            - op: replace
-              path: /spec/dataFrom/0/extract/key
-              value: "<db-master-secret-arn>"
-          target:
-            group: external-secrets.io
-            kind: ExternalSecret
-            name: rds-master
-            version: v1
   syncPolicy:
     automated:
       prune: true
@@ -412,7 +365,7 @@ spec:
       helm:
         releaseName: external-secrets            # not the Application's name: resource names derive from it
         valueFiles:
-          - $values/gitops/platform/operators/external-secrets/values.yaml
+          - $values/gitops/platform/external-secrets/values.yaml
     - repoURL: https://github.com/theShus/uber-lite.git
       targetRevision: main
       ref: values
@@ -451,7 +404,7 @@ spec:
   source:
     repoURL: https://github.com/theShus/uber-lite.git
     targetRevision: main
-    path: gitops/platform/gateway/prod
+    path: gitops/platform/kong/resources/prod
   syncPolicy:
     automated:
       prune: true
@@ -606,7 +559,7 @@ spec:
       helm:
         releaseName: karpenter            # not the Application's name: resource names derive from it
         valueFiles:
-          - $values/gitops/platform/operators/karpenter/values.yaml
+          - $values/gitops/platform/karpenter/values.yaml
         parameters:
           - name: controller.env[0].name
             value: "AWS_REGION"
@@ -654,7 +607,7 @@ spec:
   source:
     repoURL: https://github.com/theShus/uber-lite.git
     targetRevision: main
-    path: gitops/platform/karpenter-nodes
+    path: gitops/platform/karpenter/resources
     kustomize:
       patches:
         - patch: |-
@@ -711,7 +664,7 @@ spec:
       helm:
         releaseName: keda            # not the Application's name: resource names derive from it
         valueFiles:
-          - $values/gitops/platform/operators/keda/values.yaml
+          - $values/gitops/platform/keda/values.yaml
     - repoURL: https://github.com/theShus/uber-lite.git
       targetRevision: main
       ref: values
@@ -766,8 +719,8 @@ spec:
       helm:
         releaseName: kong            # not the Application's name: resource names derive from it
         valueFiles:
-          - $values/gitops/platform/operators/kong/values.yaml
-          - $values/gitops/platform/operators/kong/values-prod.yaml
+          - $values/gitops/platform/kong/values.yaml
+          - $values/gitops/platform/kong/values-prod.yaml
     - repoURL: https://github.com/theShus/uber-lite.git
       targetRevision: main
       ref: values
@@ -825,7 +778,7 @@ spec:
       helm:
         releaseName: kube-prometheus-stack            # not the Application's name: resource names derive from it
         valueFiles:
-          - $values/gitops/platform/operators/kube-prometheus-stack/values.yaml
+          - $values/gitops/platform/monitoring/values.yaml
     - repoURL: https://github.com/theShus/uber-lite.git
       targetRevision: main
       ref: values
@@ -904,7 +857,7 @@ spec:
       helm:
         releaseName: loki            # not the Application's name: resource names derive from it
         valueFiles:
-          - $values/gitops/platform/operators/loki/values.yaml
+          - $values/gitops/platform/loki/values.yaml
         parameters:
           - name: loki.storage.bucketNames.chunks
             value: "<loki-bucket>"
@@ -948,7 +901,7 @@ spec:
   source:
     repoURL: https://github.com/theShus/uber-lite.git
     targetRevision: main
-    path: gitops/platform/monitoring/prod
+    path: gitops/platform/monitoring/resources/prod
   syncPolicy:
     automated:
       prune: true
@@ -1024,7 +977,7 @@ spec:
       helm:
         releaseName: otel-collector            # not the Application's name: resource names derive from it
         valueFiles:
-          - $values/gitops/platform/operators/tracing/otel-collector/values.yaml
+          - $values/gitops/platform/otel-collector/values.yaml
     - repoURL: https://github.com/theShus/uber-lite.git
       targetRevision: main
       ref: values
@@ -1067,7 +1020,7 @@ spec:
       helm:
         releaseName: prometheus-adapter            # not the Application's name: resource names derive from it
         valueFiles:
-          - $values/gitops/platform/monitoring/prometheus-adapter/values.yaml
+          - $values/gitops/platform/prometheus-adapter/values.yaml
     - repoURL: https://github.com/theShus/uber-lite.git
       targetRevision: main
       ref: values
@@ -1132,6 +1085,53 @@ spec:
 apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:
+  name: rds-bootstrap-prod
+  namespace: argocd
+  labels:
+    uber-lite/env: prod
+    uber-lite/layer: platform
+  annotations:
+    argocd.argoproj.io/sync-wave: "4"
+spec:
+  project: platform # <-- THIS IS HOW THE AppProject FINDS THE APP
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: data
+  source:
+    repoURL: https://github.com/theShus/uber-lite.git
+    targetRevision: main
+    path: gitops/platform/rds-bootstrap
+    kustomize:
+      patches:
+        - patch: |-
+            - op: replace
+              path: /spec/dataFrom/0/extract/key
+              value: "<db-master-secret-arn>"
+          target:
+            group: external-secrets.io
+            kind: ExternalSecret
+            name: rds-master
+            version: v1
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+      - ServerSideApply=true              # big CRDs don't fit client-side apply's annotation
+      - SkipDryRunOnMissingResource=true  # custom resources whose CRDs arrive in the same sync
+    retry:
+      limit: 10
+      backoff:
+        duration: 10s
+        factor: 2
+        maxDuration: 3m
+
+---
+# Source: root/templates/platform.yaml
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
   name: reloader-prod
   namespace: argocd
   labels:
@@ -1151,7 +1151,7 @@ spec:
       helm:
         releaseName: reloader            # not the Application's name: resource names derive from it
         valueFiles:
-          - $values/gitops/platform/operators/reloader/values.yaml
+          - $values/gitops/platform/reloader/values.yaml
     - repoURL: https://github.com/theShus/uber-lite.git
       targetRevision: main
       ref: values
@@ -1190,7 +1190,7 @@ spec:
   source:
     repoURL: https://github.com/theShus/uber-lite.git
     targetRevision: main
-    path: gitops/platform/secrets/stores/prod
+    path: gitops/platform/external-secrets/resources/prod
   syncPolicy:
     automated:
       prune: true
@@ -1266,7 +1266,7 @@ spec:
       helm:
         releaseName: strimzi            # not the Application's name: resource names derive from it
         valueFiles:
-          - $values/gitops/platform/operators/strimzi/values.yaml
+          - $values/gitops/platform/strimzi/values.yaml
     - repoURL: https://github.com/theShus/uber-lite.git
       targetRevision: main
       ref: values
@@ -1309,7 +1309,7 @@ spec:
       helm:
         releaseName: tempo            # not the Application's name: resource names derive from it
         valueFiles:
-          - $values/gitops/platform/operators/tracing/tempo/values.yaml
+          - $values/gitops/platform/tempo/values.yaml
         parameters:
           - name: tempo.storage.trace.s3.bucket
             value: "<tempo-bucket>"

@@ -11,7 +11,7 @@ cd "$(git rev-parse --show-toplevel)"
 what=${1:-all}
 env_arg=${2:-all}
 case $what in
-  all)  mapfile -t services < <(ls gitops/apps); root=true ;;
+  all)  mapfile -t services < <(ls gitops/microservices); root=true ;;
   root) services=(); root=true ;;
   *)    services=("$what"); root=false ;;
 esac
@@ -47,8 +47,8 @@ for env in "${envs[@]}"; do
   esac
 
   for svc in "${services[@]}"; do
-    dir=gitops/apps/$svc
-    [ -d "$dir" ] || { echo "✗ no service '$svc' in gitops/apps" >&2; exit 1; }
+    dir=gitops/microservices/$svc
+    [ -d "$dir" ] || { echo "✗ no service '$svc' in gitops/microservices" >&2; exit 1; }
     files=(-f "$dir/values.yaml")
     [ -f "$dir/values-$env.yaml" ] && files+=(-f "$dir/values-$env.yaml")
     tmp=$(mktemp -d)

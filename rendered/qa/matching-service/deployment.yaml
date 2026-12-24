@@ -10,7 +10,7 @@ metadata:
     app.kubernetes.io/version: "0.1.0"
     app.kubernetes.io/part-of: uber-lite
     app.kubernetes.io/managed-by: Helm
-    helm.sh/chart: microservice-0.13.0
+    helm.sh/chart: microservice-0.14.0
 spec:
   # replicas: 2 # FIELD PUT IN IF FOR HPA/KEDA
   revisionHistoryLimit: 5
@@ -31,9 +31,9 @@ spec:
         app.kubernetes.io/version: "0.1.0"
         app.kubernetes.io/part-of: uber-lite
         app.kubernetes.io/managed-by: Helm
-        helm.sh/chart: microservice-0.13.0
+        helm.sh/chart: microservice-0.14.0
       annotations:
-        checksum/config: 733424b059c7f2687b0ea37478916c43df15f9f3afa546d915063fdf65192c10
+        checksum/config: e0e2eef803d7581fe44a3211723e7e5ca28675fa7a6871a7e2846869fb44dda6
         # /tmp is scratch space: Cluster Autoscaler may drain the node anyway (22.1 §4). Karpenter doesn't ask.
         cluster-autoscaler.kubernetes.io/safe-to-evict-local-volumes: tmp
     spec:

@@ -8,6 +8,15 @@ env:
 
 secretEnv:
   DATABASE_URL: {secretName: payment-service-db, key: url}
+
+# This service's database login, from AWS Secrets Manager. dev has no External Secrets: tools/dev/dev-secrets.sh makes it there.
+externalSecrets:
+  - name: payment-service-db
+    store: aws-secrets-apps
+    remoteKey: db/payments
+    template:
+      url: "postgresql://{{ .username }}:{{ .password }}@{{ .host }}:{{ .port }}/{{ .dbname }}?sslmode=require"
+
 migration:
   enabled: true
 networkPolicy:

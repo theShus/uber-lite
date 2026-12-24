@@ -63,12 +63,19 @@ podSelector:
 {{- printf "%s-migrate" (include "microservice.name" .) | trunc 63 | trimSuffix "-" -}}
 {{- end -}}
 
-{{/* The Gateway (and listener) a route attaches to. The Gateway itself belongs to the platform. */}}
-{{- define "microservice.parentRef" -}}
-name: {{ required "route.gateway.name is required" .Values.route.gateway.name }}
-namespace: {{ required "route.gateway.namespace is required" .Values.route.gateway.namespace }}
-{{- with .Values.route.gateway.sectionName }}
-sectionName: {{ . }}
+{{/* The Gateway listeners a route attaches to: always the internal one, plus the public one when the route has
+     public hostnames. The Gateway itself belongs to the platform. */}}
+{{- define "microservice.parentRefs" -}}
+{{- $gw := .Values.route.gateway -}}
+- name: {{ required "route.gateway.name is required" $gw.name }}
+  namespace: {{ required "route.gateway.namespace is required" $gw.namespace }}
+  {{- with $gw.sectionName }}
+  sectionName: {{ . }}
+  {{- end }}
+{{- if .Values.route.hostnames.public }}
+- name: {{ $gw.name }}
+  namespace: {{ $gw.namespace }}
+  sectionName: {{ required "public hostnames need route.gateway.publicSectionName" $gw.publicSectionName }}
 {{- end }}
 {{- end -}}
 

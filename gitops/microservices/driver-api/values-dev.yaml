@@ -18,7 +18,8 @@ autoscaling:
       stabilizationWindowSeconds: 120 # the edge sheds pods faster than the 5-minute default
 
 route:
-  hostnames: ["api.dev.shus.world"]
+  hostnames:
+    internal: ["api.dev.shus.world"]
 
 vpa:
   enabled: true                  # recommendations only (updateMode Off): VPA's recommender runs on dev (21.7)

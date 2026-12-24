@@ -41,6 +41,31 @@
         "additionalProperties": false
       }
     },
+    "externalSecrets": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["name", "store", "remoteKey"],
+        "properties": {
+          "name": {"type": "string", "minLength": 1},
+          "store": {"type": "string", "minLength": 1},
+          "remoteKey": {"type": "string", "minLength": 1},
+          "refreshInterval": {"type": "string", "pattern": "^[0-9]+(s|m|h)$"},
+          "template": {"type": "object", "additionalProperties": {"type": "string"}}
+        },
+        "additionalProperties": false
+      }
+    },
+    "extraObjects": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["apiVersion", "kind", "metadata"],
+        "properties": {
+          "metadata": {"type": "object", "required": ["name"]}
+        }
+      }
+    },
     "resources": {
       "type": "object",
       "required": ["requests"],
@@ -213,11 +238,19 @@
           "properties": {
             "name": {"type": "string", "minLength": 1},
             "namespace": {"type": "string", "minLength": 1},
-            "sectionName": {"type": "string"}
+            "sectionName": {"type": "string"},
+            "publicSectionName": {"type": "string"}
           },
           "additionalProperties": false
         },
-        "hostnames": {"type": "array", "items": {"type": "string"}},
+        "hostnames": {
+          "type": "object",
+          "properties": {
+            "public": {"type": "array", "items": {"type": "string"}},
+            "internal": {"type": "array", "items": {"type": "string"}}
+          },
+          "additionalProperties": false
+        },
         "pathPrefixes": {"type": "array", "items": {"type": "string", "pattern": "^/"}, "minItems": 1},
         "annotations": {"type": "object", "additionalProperties": {"type": "string"}}
       },

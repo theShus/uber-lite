@@ -18,6 +18,24 @@ route:
   annotations:
     konghq.com/plugins: rl-drivers # connecting the RL pluging to the route
 
+extraObjects:
+  # 30 requests a minute per client IP, counted in Valkey so both Kong replicas share the count. Above it: 429.
+  - apiVersion: configuration.konghq.com/v1
+    kind: KongPlugin
+    metadata:
+      name: rl-drivers
+      labels: {app.kubernetes.io/part-of: uber-lite}
+    plugin: rate-limiting
+    config:
+      minute: 30
+      limit_by: ip
+      policy: redis
+      redis:
+        host: valkey.data.svc.cluster.local
+        port: 6379
+        database: 1
+      fault_tolerant: true         # Valkey down: requests still pass
+
 team: drivers
 
 # Drivers are users too: if their location pings don't get through, matching can't see them,

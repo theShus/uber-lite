@@ -1,0 +1,59 @@
+suite: externalSecrets and extraObjects
+templates:
+  - externalsecret.yaml
+  - extraobjects.yaml
+release:
+  name: rider-api
+  namespace: uber-lite
+set:
+  image.repository: example/app
+tests:
+  - it: renders nothing by default
+    asserts:
+      - hasDocuments:
+          count: 0
+
+  - it: makes one ExternalSecret per entry and leaves the operator's placeholders alone
+    template: externalsecret.yaml
+    set:
+      externalSecrets:
+        - name: rider-api-db
+          store: aws-secrets-apps
+          remoteKey: db/rides
+          template:
+            url: "postgresql://{{ .username }}:{{ .password }}@{{ .host }}"
+    asserts:
+      - equal:
+          path: spec.target.name
+          value: rider-api-db
+      - equal:
+          path: spec.target.template.data.url
+          value: "postgresql://{{ .username }}:{{ .password }}@{{ .host }}"
+      - equal:
+          path: spec.dataFrom[0].extract.key
+          value: db/rides
+      - equal:
+          path: metadata.annotations["argocd.argoproj.io/sync-wave"]
+          value: "-2"
+
+  - it: refuses an entry without a store
+    template: externalsecret.yaml
+    set:
+      externalSecrets: [{name: rider-api-db, remoteKey: db/rides}]
+    asserts:
+      - failedTemplate: {}
+
+  - it: renders extra objects, with the release name filled in
+    template: extraobjects.yaml
+    set:
+      extraObjects:
+        - apiVersion: configuration.konghq.com/v1
+          kind: KongPlugin
+          metadata: {name: "{{ .Release.Name }}-auth"}
+          plugin: key-auth
+    asserts:
+      - isKind:
+          of: KongPlugin
+      - equal:
+          path: metadata.name
+          value: rider-api-auth

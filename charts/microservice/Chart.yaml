@@ -2,10 +2,10 @@ apiVersion: v2
 
 name: microservice
 
-description: A Helm chart for uber-lite dev ops prep system
+description: One chart for every uber-lite service. A service brings only values (gitops/microservices/<service>/).
 
 type: application
 
-version: 0.13.0
+version: 0.14.0
 
 appVersion: "0.1.0"

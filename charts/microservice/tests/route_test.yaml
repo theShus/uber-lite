@@ -14,12 +14,18 @@ tests:
     template: httproute.yaml
     set:
       route.enabled: true
-      route.hostnames: [api.dev.example.com]
+      route.hostnames.internal: [api.aws.example.com]
       route.pathPrefixes: [/rides]
     asserts:
       - equal:
           path: spec.parentRefs[0]
           value: {name: uber-lite, namespace: kong, sectionName: https}
+      - lengthEqual:
+          path: spec.parentRefs
+          count: 1
+      - equal:
+          path: spec.hostnames
+          value: [api.aws.example.com]
       - equal:
           path: spec.rules[0].matches[0].path.value
           value: /rides
@@ -41,6 +47,42 @@ tests:
       - equal:
           path: spec.rules[0].backendRefs[0].port
           value: 50051
+
+  - it: attaches to both listeners when the route has a public name too, public first in hostnames
+    template: httproute.yaml
+    set:
+      route.enabled: true
+      route.kind: HTTPRoute
+      ports.grpc: 50051
+      route.hostnames: {public: [api.example.com], internal: [api.aws.example.com]}
+    asserts:
+      - equal:
+          path: spec.hostnames
+          value: [api.example.com, api.aws.example.com]
+      - equal:
+          path: spec.parentRefs[0].sectionName
+          value: https
+      - equal:
+          path: spec.parentRefs[1].sectionName
+          value: https-public
+
+  - it: a GRPCRoute attaches to both listeners when the route has a public name too, public first in hostnames
+    template: grpcroute.yaml
+    set:
+      route.enabled: true
+      route.kind: GRPCRoute
+      ports.grpc: 50051
+      route.hostnames: {public: [api.example.com], internal: [api.aws.example.com]}
+    asserts:
+      - equal:
+          path: spec.hostnames
+          value: [api.example.com, api.aws.example.com]
+      - equal:
+          path: spec.parentRefs[0].sectionName
+          value: https
+      - equal:
+          path: spec.parentRefs[1].sectionName
+          value: https-public
 
   - it: refuses a GRPCRoute for a service without a grpc port
     template: grpcroute.yaml

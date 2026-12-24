@@ -10,7 +10,7 @@ metadata:
     app.kubernetes.io/version: "0.1.0"
     app.kubernetes.io/part-of: uber-lite
     app.kubernetes.io/managed-by: Helm
-    helm.sh/chart: microservice-0.13.0
+    helm.sh/chart: microservice-0.14.0
   annotations: # Reloader reads these from the Deployment, not from the pod template
     secret.reloader.stakater.com/reload: trip-service-db
 spec:
@@ -32,9 +32,9 @@ spec:
         app.kubernetes.io/version: "0.1.0"
         app.kubernetes.io/part-of: uber-lite
         app.kubernetes.io/managed-by: Helm
-        helm.sh/chart: microservice-0.13.0
+        helm.sh/chart: microservice-0.14.0
       annotations:
-        checksum/config: f006a8d818bce9b053f81c52cee7958188437eb3666a9235da86dae024521cf1
+        checksum/config: 78aa50264a2aaf821476f67d6780febae9a3937da4c91f18299bcf5289c391c6
         # /tmp is scratch space: Cluster Autoscaler may drain the node anyway (22.1 §4). Karpenter doesn't ask.
         cluster-autoscaler.kubernetes.io/safe-to-evict-local-volumes: tmp
     spec:

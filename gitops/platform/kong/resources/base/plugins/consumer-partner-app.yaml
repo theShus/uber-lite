@@ -1,0 +1,19 @@
+# Who may call the routes that use key-auth. The plugin itself belongs to rider-api (gitops/microservices/rider-api/values.yaml).
+# flow: request with an apikey header -> route -> key-auth plugin -> a Secret labeled konghq.com/credential=key-auth matches
+#       -> the KongConsumer that lists that Secret -> the request goes on as that consumer
+
+# THIS IS A REPRESENTATION OF A USER, WE STORE OUR SECRET HERE, AND WE MATCH THE INCOMING SECRETS TO THIS OBJECT
+# WHY OBJECT, BECAUSE IT REPRESENTS DIFFERENTS USERS, ONE USER WILL HAVE MORE AND OTHER LESS PRIVS
+# user1 = pass1, user2 = pass2, and in KongConsumer we can set the user2 to have access to some extra routes
+apiVersion: configuration.konghq.com/v1
+kind: KongConsumer
+metadata:
+  name: partner-app
+  namespace: uber-lite
+  annotations:
+    kubernetes.io/ingress.class: kong   # KIC obrađuje samo consumer-e svoje klase
+  labels:
+    app.kubernetes.io/part-of: uber-lite
+username: partner-app               # stiže upstream kao X-Consumer-Username
+credentials:
+  - partner-app-key                 # ime Secret-a; lista → rotacija bez prekida

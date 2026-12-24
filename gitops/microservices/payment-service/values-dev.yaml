@@ -1,5 +1,7 @@
 image:
   tag: dev
+
+externalSecrets: []              # no External Secrets on dev (an empty list replaces the one in values.yaml)
 autoscaling:
   minReplicas: 1
 

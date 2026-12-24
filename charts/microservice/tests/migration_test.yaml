@@ -20,6 +20,12 @@ tests:
       - equal:
           path: metadata.annotations["helm.sh/hook"]
           value: pre-install,pre-upgrade
+      - equal:
+          path: metadata.annotations["argocd.argoproj.io/hook"]
+          value: Sync
+      - equal:
+          path: metadata.annotations["argocd.argoproj.io/sync-wave"]
+          value: "-1"
       - contains:
           path: spec.template.spec.containers[0].env
           content: {name: LOG_LEVEL, value: INFO}
@@ -34,6 +40,9 @@ tests:
       - equal:
           path: metadata.annotations["helm.sh/hook-weight"]
           value: "-10"
+      - equal:
+          path: metadata.annotations["argocd.argoproj.io/sync-wave"]
+          value: "-2"
 
   - it: lets the migration reach extraAllowTo peers too (the database differs per env)
     template: migration-networkpolicy.yaml

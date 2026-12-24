@@ -1,5 +1,6 @@
 route:
-  hostnames: ["api.aws.shus.world"]
+  hostnames:
+    internal: ["api.aws.shus.world"]
 
 networkPolicy:
   extraAllowTo:

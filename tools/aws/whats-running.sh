@@ -33,6 +33,11 @@ for r in "${regions[@]}"; do
           --query 'Reservations[].Instances[].[InstanceId,InstanceType]'
   check "NAT gateways"  aws ec2 describe-nat-gateways "${q[@]}" \
           --filter Name=state,Values=pending,available --query 'NatGateways[].NatGatewayId'
+  check "Load balancers" aws elbv2 describe-load-balancers "${q[@]}" --query 'LoadBalancers[].LoadBalancerName'
+  check "Unattached EBS volumes" aws ec2 describe-volumes "${q[@]}" \
+          --filters Name=status,Values=available --query 'Volumes[].VolumeId'
+  check "Elastic IPs"   aws ec2 describe-addresses "${q[@]}" --query 'Addresses[].PublicIp'
+  check "RDS databases" aws rds describe-db-instances "${q[@]}" --query 'DBInstances[].DBInstanceIdentifier'
 done
 
 if [ "$found" -eq 0 ]; then echo "✅ Nothing billing found."; else echo "❌ Something is still running (see ✗ / ? lines)."; fi

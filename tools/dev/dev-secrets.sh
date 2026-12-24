@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# dev-secrets.sh <context>: database passwords for dev and the lab prod (never committed).
-# Topic 17 replaces this with External Secrets.
+# dev-secrets.sh <context>: random database passwords for dev's Postgres and the services that use it (never committed).
+# qa and prod get theirs from AWS Secrets Manager through External Secrets, which dev doesn't run.
 set -euo pipefail
 # shellcheck source=tools/lib.sh
 source "$(git rev-parse --show-toplevel)/tools/lib.sh"; need kubectl openssl

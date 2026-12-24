@@ -2,8 +2,11 @@
 # Renders the gitops/bootstrap/root chart with values-dev.yaml to create the AppProjects (wave -1),
 # all dev platform components in sync-wave order (waves 0–3), and the microservices Application (wave 5).
 
-# root.yaml --> root.templates --> Applicatio for each platform comp (platform pods from platform.yaml + values.components)
-#                              --> microservices Application ->  Applicatio for each app pod (from applicationset.yaml + git apps folder)
+# root (this file) --> the chart gitops/bootstrap/root, one template per step:
+#   templates/1-projects.yaml           wave -1    AppProjects: what each group of apps may do
+#   templates/2-platform-apps.yaml      waves 0-4  one Application per platform component (list: root/values.yaml)
+#   templates/3-microservices-app.yaml  wave 5     one Application --> microservices/applicationset.yaml --> one Application per service
+# The numbers in the file names are for the reader. Argo CD only looks at the sync-wave annotation.
 
 apiVersion: argoproj.io/v1alpha1
 kind: Application

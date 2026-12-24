@@ -1,30 +1,66 @@
 ---
-# Source: root/templates/platform.yaml
+# Source: root/templates/2-platform-apps.yaml
 apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:
-  name: cnpg
+  name: data-qa
   namespace: argocd
   labels:
-    uber-lite/env: dev
+    uber-lite/env: qa
+    uber-lite/layer: platform
+  annotations:
+    argocd.argoproj.io/sync-wave: "3"
+spec:
+  project: platform # <-- THIS IS HOW THE AppProject FINDS THE APP
+  destination:
+    server: <qa-cluster-api-endpoint>
+    namespace: data
+  source:
+    repoURL: https://github.com/theShus/uber-lite.git
+    targetRevision: main
+    path: gitops/platform/data/qa
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+      - ServerSideApply=true              # big CRDs don't fit client-side apply's annotation
+      - SkipDryRunOnMissingResource=true  # custom resources whose CRDs arrive in the same sync
+    retry:
+      limit: 10
+      backoff:
+        duration: 10s
+        factor: 2
+        maxDuration: 3m
+
+---
+# Source: root/templates/2-platform-apps.yaml
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: external-secrets-qa
+  namespace: argocd
+  labels:
+    uber-lite/env: qa
     uber-lite/layer: platform
   annotations:
     argocd.argoproj.io/sync-wave: "1"
 spec:
   project: platform # <-- THIS IS HOW THE AppProject FINDS THE APP
   destination:
-    server: https://kubernetes.default.svc
-    namespace: cnpg-system
+    server: <qa-cluster-api-endpoint>
+    namespace: external-secrets
   sources:
-    - repoURL: https://cloudnative-pg.github.io/charts
-      chart: cloudnative-pg
-      targetRevision: 0.29.1
+    - repoURL: https://charts.external-secrets.io
+      chart: external-secrets
+      targetRevision: 2.15.0
       helm:
-        releaseName: cnpg            # not the Application's name: resource names derive from it
+        releaseName: external-secrets            # not the Application's name: resource names derive from it
         valueFiles:
-          - $values/gitops/platform/cnpg/values.yaml
+          - $values/gitops/platform/external-secrets/values.yaml
     - repoURL: https://github.com/theShus/uber-lite.git
-      targetRevision: dev
+      targetRevision: main
       ref: values
   syncPolicy:
     automated:
@@ -42,129 +78,126 @@ spec:
         maxDuration: 3m
 
 ---
-# Source: root/templates/platform.yaml
+# Source: root/templates/2-platform-apps.yaml
 apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:
-  name: data
+  name: karpenter-qa
   namespace: argocd
   labels:
-    uber-lite/env: dev
-    uber-lite/layer: platform
-  annotations:
-    argocd.argoproj.io/sync-wave: "3"
-spec:
-  project: platform # <-- THIS IS HOW THE AppProject FINDS THE APP
-  destination:
-    server: https://kubernetes.default.svc
-    namespace: data
-  source:
-    repoURL: https://github.com/theShus/uber-lite.git
-    targetRevision: dev
-    path: gitops/platform/data/dev
-  syncPolicy:
-    automated:
-      prune: true
-      selfHeal: true
-    syncOptions:
-      - CreateNamespace=true
-      - ServerSideApply=true              # big CRDs don't fit client-side apply's annotation
-      - SkipDryRunOnMissingResource=true  # custom resources whose CRDs arrive in the same sync
-    retry:
-      limit: 10
-      backoff:
-        duration: 10s
-        factor: 2
-        maxDuration: 3m
-
----
-# Source: root/templates/platform.yaml
-apiVersion: argoproj.io/v1alpha1
-kind: Application
-metadata:
-  name: gateway
-  namespace: argocd
-  labels:
-    uber-lite/env: dev
-    uber-lite/layer: platform
-  annotations:
-    argocd.argoproj.io/sync-wave: "3"
-spec:
-  project: platform # <-- THIS IS HOW THE AppProject FINDS THE APP
-  destination:
-    server: https://kubernetes.default.svc
-    namespace: kong
-  source:
-    repoURL: https://github.com/theShus/uber-lite.git
-    targetRevision: dev
-    path: gitops/platform/kong/resources/dev
-  syncPolicy:
-    automated:
-      prune: true
-      selfHeal: true
-    syncOptions:
-      - CreateNamespace=true
-      - ServerSideApply=true              # big CRDs don't fit client-side apply's annotation
-      - SkipDryRunOnMissingResource=true  # custom resources whose CRDs arrive in the same sync
-    retry:
-      limit: 10
-      backoff:
-        duration: 10s
-        factor: 2
-        maxDuration: 3m
-
----
-# Source: root/templates/platform.yaml
-apiVersion: argoproj.io/v1alpha1
-kind: Application
-metadata:
-  name: gateway-api-crds
-  namespace: argocd
-  labels:
-    uber-lite/env: dev
-    uber-lite/layer: platform
-  annotations:
-    argocd.argoproj.io/sync-wave: "0"
-spec:
-  project: platform # <-- THIS IS HOW THE AppProject FINDS THE APP
-  destination:
-    server: https://kubernetes.default.svc
-    namespace: default
-  source:
-    repoURL: https://github.com/kubernetes-sigs/gateway-api.git
-    targetRevision: v1.3.0
-    path: config/crd/standard
-  syncPolicy:
-    automated:
-      prune: true
-      selfHeal: true
-    syncOptions:
-      - CreateNamespace=true
-      - ServerSideApply=true              # big CRDs don't fit client-side apply's annotation
-      - SkipDryRunOnMissingResource=true  # custom resources whose CRDs arrive in the same sync
-    retry:
-      limit: 10
-      backoff:
-        duration: 10s
-        factor: 2
-        maxDuration: 3m
-
----
-# Source: root/templates/platform.yaml
-apiVersion: argoproj.io/v1alpha1
-kind: Application
-metadata:
-  name: keda
-  namespace: argocd
-  labels:
-    uber-lite/env: dev
+    uber-lite/env: qa
     uber-lite/layer: platform
   annotations:
     argocd.argoproj.io/sync-wave: "1"
 spec:
   project: platform # <-- THIS IS HOW THE AppProject FINDS THE APP
   destination:
-    server: https://kubernetes.default.svc
+    server: <qa-cluster-api-endpoint>
+    namespace: kube-system
+  sources:
+    - repoURL: public.ecr.aws/karpenter
+      chart: karpenter
+      targetRevision: 1.15.4
+      helm:
+        releaseName: karpenter            # not the Application's name: resource names derive from it
+        valueFiles:
+          - $values/gitops/platform/karpenter/values.yaml
+        parameters:
+          - name: controller.env[0].name
+            value: "AWS_REGION"
+          - name: controller.env[0].value
+            value: "eu-central-1"
+          - name: settings.clusterName
+            value: "ul-qa"
+          - name: settings.interruptionQueue
+            value: "ul-qa-karpenter"
+    - repoURL: https://github.com/theShus/uber-lite.git
+      targetRevision: main
+      ref: values
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+      - ServerSideApply=true              # big CRDs don't fit client-side apply's annotation
+      - SkipDryRunOnMissingResource=true  # custom resources whose CRDs arrive in the same sync
+    retry:
+      limit: 10
+      backoff:
+        duration: 10s
+        factor: 2
+        maxDuration: 3m
+
+---
+# Source: root/templates/2-platform-apps.yaml
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: karpenter-nodes-qa
+  namespace: argocd
+  labels:
+    uber-lite/env: qa
+    uber-lite/layer: platform
+  annotations:
+    argocd.argoproj.io/sync-wave: "2"
+spec:
+  project: platform # <-- THIS IS HOW THE AppProject FINDS THE APP
+  destination:
+    server: <qa-cluster-api-endpoint>
+    namespace: default
+  source:
+    repoURL: https://github.com/theShus/uber-lite.git
+    targetRevision: main
+    path: gitops/platform/karpenter/resources
+    kustomize:
+      patches:
+        - patch: |-
+            - op: replace
+              path: /spec/role
+              value: "ul-qa-karpenter-node"
+            - op: replace
+              path: /spec/securityGroupSelectorTerms/0/tags/karpenter.sh~1discovery
+              value: "ul-qa"
+            - op: replace
+              path: /spec/tags/env
+              value: "qa"
+          target:
+            group: karpenter.k8s.aws
+            kind: EC2NodeClass
+            name: default
+            version: v1
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+      - ServerSideApply=true              # big CRDs don't fit client-side apply's annotation
+      - SkipDryRunOnMissingResource=true  # custom resources whose CRDs arrive in the same sync
+    retry:
+      limit: 10
+      backoff:
+        duration: 10s
+        factor: 2
+        maxDuration: 3m
+
+---
+# Source: root/templates/2-platform-apps.yaml
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: keda-qa
+  namespace: argocd
+  labels:
+    uber-lite/env: qa
+    uber-lite/layer: platform
+  annotations:
+    argocd.argoproj.io/sync-wave: "1"
+spec:
+  project: platform # <-- THIS IS HOW THE AppProject FINDS THE APP
+  destination:
+    server: <qa-cluster-api-endpoint>
     namespace: keda
   sources:
     - repoURL: https://kedacore.github.io/charts
@@ -175,7 +208,7 @@ spec:
         valueFiles:
           - $values/gitops/platform/keda/values.yaml
     - repoURL: https://github.com/theShus/uber-lite.git
-      targetRevision: dev
+      targetRevision: main
       ref: values
   ignoreDifferences:
     - group: apiregistration.k8s.io
@@ -205,164 +238,26 @@ spec:
         maxDuration: 3m
 
 ---
-# Source: root/templates/platform.yaml
+# Source: root/templates/2-platform-apps.yaml
 apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:
-  name: kong
+  name: namespaces-qa
   namespace: argocd
   labels:
-    uber-lite/env: dev
-    uber-lite/layer: platform
-  annotations:
-    argocd.argoproj.io/sync-wave: "2"
-spec:
-  project: platform # <-- THIS IS HOW THE AppProject FINDS THE APP
-  destination:
-    server: https://kubernetes.default.svc
-    namespace: kong
-  sources:
-    - repoURL: https://charts.konghq.com
-      chart: ingress
-      targetRevision: 0.24.0
-      helm:
-        releaseName: kong            # not the Application's name: resource names derive from it
-        valueFiles:
-          - $values/gitops/platform/kong/values.yaml
-          - $values/gitops/platform/kong/values-dev.yaml
-    - repoURL: https://github.com/theShus/uber-lite.git
-      targetRevision: dev
-      ref: values
-  ignoreDifferences:
-    - jsonPointers:
-      - /data
-      kind: Secret
-      name: kong-controller-validation-webhook-ca-keypair
-    - jsonPointers:
-      - /data
-      kind: Secret
-      name: kong-controller-validation-webhook-keypair
-    - group: admissionregistration.k8s.io
-      jqPathExpressions:
-      - .webhooks[]?.clientConfig.caBundle
-      kind: ValidatingWebhookConfiguration
-      name: kong-controller-kong-validations
-  syncPolicy:
-    automated:
-      prune: true
-      selfHeal: true
-    syncOptions:
-      - CreateNamespace=true
-      - ServerSideApply=true              # big CRDs don't fit client-side apply's annotation
-      - SkipDryRunOnMissingResource=true  # custom resources whose CRDs arrive in the same sync
-      - RespectIgnoreDifferences=true     # and don't overwrite the ignored fields either
-    retry:
-      limit: 10
-      backoff:
-        duration: 10s
-        factor: 2
-        maxDuration: 3m
-
----
-# Source: root/templates/platform.yaml
-apiVersion: argoproj.io/v1alpha1
-kind: Application
-metadata:
-  name: kube-prometheus-stack
-  namespace: argocd
-  labels:
-    uber-lite/env: dev
-    uber-lite/layer: platform
-  annotations:
-    argocd.argoproj.io/sync-wave: "1"
-spec:
-  project: platform # <-- THIS IS HOW THE AppProject FINDS THE APP
-  destination:
-    server: https://kubernetes.default.svc
-    namespace: monitoring
-  sources:
-    - repoURL: https://prometheus-community.github.io/helm-charts
-      chart: kube-prometheus-stack
-      targetRevision: 92.9.0
-      helm:
-        releaseName: kube-prometheus-stack            # not the Application's name: resource names derive from it
-        valueFiles:
-          - $values/gitops/platform/monitoring/values.yaml
-    - repoURL: https://github.com/theShus/uber-lite.git
-      targetRevision: dev
-      ref: values
-  syncPolicy:
-    automated:
-      prune: true
-      selfHeal: true
-    syncOptions:
-      - CreateNamespace=true
-      - ServerSideApply=true              # big CRDs don't fit client-side apply's annotation
-      - SkipDryRunOnMissingResource=true  # custom resources whose CRDs arrive in the same sync
-    retry:
-      limit: 10
-      backoff:
-        duration: 10s
-        factor: 2
-        maxDuration: 3m
-
----
-# Source: root/templates/platform.yaml
-apiVersion: argoproj.io/v1alpha1
-kind: Application
-metadata:
-  name: monitoring
-  namespace: argocd
-  labels:
-    uber-lite/env: dev
-    uber-lite/layer: platform
-  annotations:
-    argocd.argoproj.io/sync-wave: "1"
-spec:
-  project: platform # <-- THIS IS HOW THE AppProject FINDS THE APP
-  destination:
-    server: https://kubernetes.default.svc
-    namespace: monitoring
-  source:
-    repoURL: https://github.com/theShus/uber-lite.git
-    targetRevision: dev
-    path: gitops/platform/monitoring/resources/dev
-  syncPolicy:
-    automated:
-      prune: true
-      selfHeal: true
-    syncOptions:
-      - CreateNamespace=true
-      - ServerSideApply=true              # big CRDs don't fit client-side apply's annotation
-      - SkipDryRunOnMissingResource=true  # custom resources whose CRDs arrive in the same sync
-    retry:
-      limit: 10
-      backoff:
-        duration: 10s
-        factor: 2
-        maxDuration: 3m
-
----
-# Source: root/templates/platform.yaml
-apiVersion: argoproj.io/v1alpha1
-kind: Application
-metadata:
-  name: namespaces
-  namespace: argocd
-  labels:
-    uber-lite/env: dev
+    uber-lite/env: qa
     uber-lite/layer: platform
   annotations:
     argocd.argoproj.io/sync-wave: "0"
 spec:
   project: platform # <-- THIS IS HOW THE AppProject FINDS THE APP
   destination:
-    server: https://kubernetes.default.svc
+    server: <qa-cluster-api-endpoint>
     namespace: default
   source:
     repoURL: https://github.com/theShus/uber-lite.git
-    targetRevision: dev
-    path: gitops/platform/namespaces/dev
+    targetRevision: main
+    path: gitops/platform/namespaces/qa
   syncPolicy:
     automated:
       prune: true
@@ -379,64 +274,21 @@ spec:
         maxDuration: 3m
 
 ---
-# Source: root/templates/platform.yaml
+# Source: root/templates/2-platform-apps.yaml
 apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:
-  name: prometheus-adapter
+  name: prometheus-crds-qa
   namespace: argocd
   labels:
-    uber-lite/env: dev
-    uber-lite/layer: platform
-  annotations:
-    argocd.argoproj.io/sync-wave: "2"
-spec:
-  project: platform # <-- THIS IS HOW THE AppProject FINDS THE APP
-  destination:
-    server: https://kubernetes.default.svc
-    namespace: monitoring
-  sources:
-    - repoURL: https://prometheus-community.github.io/helm-charts
-      chart: prometheus-adapter
-      targetRevision: 5.3.0
-      helm:
-        releaseName: prometheus-adapter            # not the Application's name: resource names derive from it
-        valueFiles:
-          - $values/gitops/platform/prometheus-adapter/values.yaml
-    - repoURL: https://github.com/theShus/uber-lite.git
-      targetRevision: dev
-      ref: values
-  syncPolicy:
-    automated:
-      prune: true
-      selfHeal: true
-    syncOptions:
-      - CreateNamespace=true
-      - ServerSideApply=true              # big CRDs don't fit client-side apply's annotation
-      - SkipDryRunOnMissingResource=true  # custom resources whose CRDs arrive in the same sync
-    retry:
-      limit: 10
-      backoff:
-        duration: 10s
-        factor: 2
-        maxDuration: 3m
-
----
-# Source: root/templates/platform.yaml
-apiVersion: argoproj.io/v1alpha1
-kind: Application
-metadata:
-  name: prometheus-crds
-  namespace: argocd
-  labels:
-    uber-lite/env: dev
+    uber-lite/env: qa
     uber-lite/layer: platform
   annotations:
     argocd.argoproj.io/sync-wave: "0"
 spec:
   project: platform # <-- THIS IS HOW THE AppProject FINDS THE APP
   destination:
-    server: https://kubernetes.default.svc
+    server: <qa-cluster-api-endpoint>
     namespace: default
   sources:
     - repoURL: https://prometheus-community.github.io/helm-charts
@@ -445,7 +297,7 @@ spec:
       helm:
         releaseName: prometheus-crds            # not the Application's name: resource names derive from it
     - repoURL: https://github.com/theShus/uber-lite.git
-      targetRevision: dev
+      targetRevision: main
       ref: values
   syncPolicy:
     automated:
@@ -463,21 +315,183 @@ spec:
         maxDuration: 3m
 
 ---
-# Source: root/templates/platform.yaml
+# Source: root/templates/2-platform-apps.yaml
 apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:
-  name: strimzi
+  name: rds-bootstrap-qa
   namespace: argocd
   labels:
-    uber-lite/env: dev
+    uber-lite/env: qa
+    uber-lite/layer: platform
+  annotations:
+    argocd.argoproj.io/sync-wave: "4"
+spec:
+  project: platform # <-- THIS IS HOW THE AppProject FINDS THE APP
+  destination:
+    server: <qa-cluster-api-endpoint>
+    namespace: data
+  source:
+    repoURL: https://github.com/theShus/uber-lite.git
+    targetRevision: main
+    path: gitops/platform/rds-bootstrap
+    kustomize:
+      patches:
+        - patch: |-
+            - op: replace
+              path: /spec/dataFrom/0/extract/key
+              value: "<db-master-secret-arn>"
+          target:
+            group: external-secrets.io
+            kind: ExternalSecret
+            name: rds-master
+            version: v1
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+      - ServerSideApply=true              # big CRDs don't fit client-side apply's annotation
+      - SkipDryRunOnMissingResource=true  # custom resources whose CRDs arrive in the same sync
+    retry:
+      limit: 10
+      backoff:
+        duration: 10s
+        factor: 2
+        maxDuration: 3m
+
+---
+# Source: root/templates/2-platform-apps.yaml
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: reloader-qa
+  namespace: argocd
+  labels:
+    uber-lite/env: qa
     uber-lite/layer: platform
   annotations:
     argocd.argoproj.io/sync-wave: "1"
 spec:
   project: platform # <-- THIS IS HOW THE AppProject FINDS THE APP
   destination:
-    server: https://kubernetes.default.svc
+    server: <qa-cluster-api-endpoint>
+    namespace: reloader
+  sources:
+    - repoURL: https://stakater.github.io/stakater-charts
+      chart: reloader
+      targetRevision: 2.2.21
+      helm:
+        releaseName: reloader            # not the Application's name: resource names derive from it
+        valueFiles:
+          - $values/gitops/platform/reloader/values.yaml
+    - repoURL: https://github.com/theShus/uber-lite.git
+      targetRevision: main
+      ref: values
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+      - ServerSideApply=true              # big CRDs don't fit client-side apply's annotation
+      - SkipDryRunOnMissingResource=true  # custom resources whose CRDs arrive in the same sync
+    retry:
+      limit: 10
+      backoff:
+        duration: 10s
+        factor: 2
+        maxDuration: 3m
+
+---
+# Source: root/templates/2-platform-apps.yaml
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: secret-stores-qa
+  namespace: argocd
+  labels:
+    uber-lite/env: qa
+    uber-lite/layer: platform
+  annotations:
+    argocd.argoproj.io/sync-wave: "2"
+spec:
+  project: platform # <-- THIS IS HOW THE AppProject FINDS THE APP
+  destination:
+    server: <qa-cluster-api-endpoint>
+    namespace: external-secrets
+  source:
+    repoURL: https://github.com/theShus/uber-lite.git
+    targetRevision: main
+    path: gitops/platform/external-secrets/resources/qa
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+      - ServerSideApply=true              # big CRDs don't fit client-side apply's annotation
+      - SkipDryRunOnMissingResource=true  # custom resources whose CRDs arrive in the same sync
+    retry:
+      limit: 10
+      backoff:
+        duration: 10s
+        factor: 2
+        maxDuration: 3m
+
+---
+# Source: root/templates/2-platform-apps.yaml
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: storage-qa
+  namespace: argocd
+  labels:
+    uber-lite/env: qa
+    uber-lite/layer: platform
+  annotations:
+    argocd.argoproj.io/sync-wave: "0"
+spec:
+  project: platform # <-- THIS IS HOW THE AppProject FINDS THE APP
+  destination:
+    server: <qa-cluster-api-endpoint>
+    namespace: kube-system
+  source:
+    repoURL: https://github.com/theShus/uber-lite.git
+    targetRevision: main
+    path: gitops/platform/storage
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+      - ServerSideApply=true              # big CRDs don't fit client-side apply's annotation
+      - SkipDryRunOnMissingResource=true  # custom resources whose CRDs arrive in the same sync
+    retry:
+      limit: 10
+      backoff:
+        duration: 10s
+        factor: 2
+        maxDuration: 3m
+
+---
+# Source: root/templates/2-platform-apps.yaml
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: strimzi-qa
+  namespace: argocd
+  labels:
+    uber-lite/env: qa
+    uber-lite/layer: platform
+  annotations:
+    argocd.argoproj.io/sync-wave: "1"
+spec:
+  project: platform # <-- THIS IS HOW THE AppProject FINDS THE APP
+  destination:
+    server: <qa-cluster-api-endpoint>
     namespace: strimzi
   sources:
     - repoURL: https://strimzi.io/charts/
@@ -488,50 +502,7 @@ spec:
         valueFiles:
           - $values/gitops/platform/strimzi/values.yaml
     - repoURL: https://github.com/theShus/uber-lite.git
-      targetRevision: dev
-      ref: values
-  syncPolicy:
-    automated:
-      prune: true
-      selfHeal: true
-    syncOptions:
-      - CreateNamespace=true
-      - ServerSideApply=true              # big CRDs don't fit client-side apply's annotation
-      - SkipDryRunOnMissingResource=true  # custom resources whose CRDs arrive in the same sync
-    retry:
-      limit: 10
-      backoff:
-        duration: 10s
-        factor: 2
-        maxDuration: 3m
-
----
-# Source: root/templates/platform.yaml
-apiVersion: argoproj.io/v1alpha1
-kind: Application
-metadata:
-  name: vpa
-  namespace: argocd
-  labels:
-    uber-lite/env: dev
-    uber-lite/layer: platform
-  annotations:
-    argocd.argoproj.io/sync-wave: "1"
-spec:
-  project: platform # <-- THIS IS HOW THE AppProject FINDS THE APP
-  destination:
-    server: https://kubernetes.default.svc
-    namespace: vpa
-  sources:
-    - repoURL: https://kubernetes.github.io/autoscaler
-      chart: vertical-pod-autoscaler
-      targetRevision: 0.18.0
-      helm:
-        releaseName: vpa            # not the Application's name: resource names derive from it
-        valueFiles:
-          - $values/gitops/platform/vpa/values.yaml
-    - repoURL: https://github.com/theShus/uber-lite.git
-      targetRevision: dev
+      targetRevision: main
       ref: values
   syncPolicy:
     automated:

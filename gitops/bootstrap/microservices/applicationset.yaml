@@ -11,7 +11,7 @@
 # tempalte.spec is where we say what "template" we will use for the Application-s
 # in this example we are using the charts/microservice repo from the main branch on uber-lite git
 
-# and we are restricting it to uber-lite NS with AppProject in spec.project (from gitops\bootstrap\root\templates\home.yaml)
+# and we are restricting it to uber-lite NS with AppProject in spec.project (from gitops/bootstrap/root/templates/1-projects.yaml)
 
 apiVersion: argoproj.io/v1alpha1
 kind: ApplicationSet

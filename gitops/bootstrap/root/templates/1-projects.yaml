@@ -1,12 +1,19 @@
----
-# Source: root/templates/home.yaml
+{{- /*
+  Wave -1, first: the two AppProjects, the fences that every Application below names in spec.project.
+  - "platform": no limits, platform components install CRDs and ClusterRoles in many namespaces.
+  - "microservices": only this repo, only the uber-lite namespace, nothing cluster-scoped.
+  Only where Argo CD itself runs (.Values.home: dev and prod). QA's Applications live in prod's Argo CD and use prod's projects.
+*/ -}}
+
 # Limiter for platform Application objects
 # we are allowing the platform Applications to have no restrictions, with "*"
+
+{{- if .Values.home }}
 apiVersion: argoproj.io/v1alpha1
 kind: AppProject
 metadata:
   name: platform # <-- FIND Applications with platform in the spec.project
-  namespace: argocd
+  namespace: {{ .Values.argocdNamespace }}
   annotations:
     argocd.argoproj.io/sync-wave: "-1"
 spec:
@@ -18,50 +25,22 @@ spec:
   clusterResourceWhitelist:
     - group: "*"
       kind: "*"
-
 ---
-# Source: root/templates/home.yaml
 # AppProject limiter for "microservices Application-s", the actaull app pods we are launcing using the ApplicationSet (gitops/bootstrap/microservices/applicationset.yaml)
 
 apiVersion: argoproj.io/v1alpha1
 kind: AppProject
 metadata:
   name: microservices
-  namespace: argocd
+  namespace: {{ .Values.argocdNamespace }}
   annotations:
     argocd.argoproj.io/sync-wave: "-1"
 spec:
   description: "Uber-lite's services: one namespace, this repository, nothing cluster-scoped"
   sourceRepos:
-    - https://github.com/theShus/uber-lite.git
+    - {{ .Values.repoURL }}
   destinations:
     - server: "*"
       namespace: uber-lite
   clusterResourceWhitelist: []
-
----
-# Source: root/templates/home.yaml
-# Application that will launch the ApplicationSet and maintain it
-
-apiVersion: argoproj.io/v1alpha1
-kind: Application
-metadata:
-  name: microservices
-  namespace: argocd
-  labels:
-    uber-lite/layer: microservices
-  annotations:
-    argocd.argoproj.io/sync-wave: "5"
-spec:
-  project: platform
-  source:
-    repoURL: https://github.com/theShus/uber-lite.git
-    targetRevision: dev
-    path: gitops/bootstrap/microservices
-  destination:
-    server: https://kubernetes.default.svc   # the ApplicationSet lives next to Argo CD, whatever it deploys to
-    namespace: argocd
-  syncPolicy:
-    automated:
-      prune: true
-      selfHeal: true
+{{- end }}

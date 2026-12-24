@@ -1,4 +1,5 @@
 {{- /*
+  Waves 0-4: the platform, everything listed under components: in values.yaml.
   Generates one Argo CD Application (<component>, or <component>-qa for QA) per platform component enabled for .Values.env.
   - Orders rollout via argocd.argoproj.io/sync-wave (requires the custom Application health check in argocd-cm).
   - Supports two source modes:

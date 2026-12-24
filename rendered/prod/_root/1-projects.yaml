@@ -1,0 +1,40 @@
+---
+# Source: root/templates/1-projects.yaml
+# Limiter for platform Application objects
+# we are allowing the platform Applications to have no restrictions, with "*"
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: platform # <-- FIND Applications with platform in the spec.project
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "-1"
+spec:
+  description: Platform components, owned by the platform team
+  sourceRepos: ["*"]
+  destinations:
+    - server: "*"
+      namespace: "*"
+  clusterResourceWhitelist:
+    - group: "*"
+      kind: "*"
+
+---
+# Source: root/templates/1-projects.yaml
+# AppProject limiter for "microservices Application-s", the actaull app pods we are launcing using the ApplicationSet (gitops/bootstrap/microservices/applicationset.yaml)
+
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: microservices
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "-1"
+spec:
+  description: "Uber-lite's services: one namespace, this repository, nothing cluster-scoped"
+  sourceRepos:
+    - https://github.com/theShus/uber-lite.git
+  destinations:
+    - server: "*"
+      namespace: uber-lite
+  clusterResourceWhitelist: []

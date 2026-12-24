@@ -1,6 +1,6 @@
-# EXAMPLE ONLY: nothing applies this file. Argo CD renders root/templates/home.yaml itself, inside root-prod.
+# EXAMPLE ONLY: nothing applies this file. Argo CD renders root/templates/1-projects.yaml and 3-microservices-app.yaml itself, inside root-prod.
 # This is what that template renders on prod (home = true). On qa (home = false) it renders nothing.
-# Reproduce: helm template root gitops/bootstrap/root --set env=prod --set home=true --show-only templates/home.yaml
+# Reproduce: helm template root gitops/bootstrap/root --set env=prod --set home=true --show-only templates/1-projects.yaml --show-only templates/3-microservices-app.yaml
 #
 # 3 objects, all on the hub:
 #   AppProject platform  (wave -1): the platform Applications, no limits

@@ -1,0 +1,25 @@
+---
+# Source: root/templates/3-microservices-app.yaml
+# Application that will launch the ApplicationSet and maintain it
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: microservices
+  namespace: argocd
+  labels:
+    uber-lite/layer: microservices
+  annotations:
+    argocd.argoproj.io/sync-wave: "5"
+spec:
+  project: platform
+  source:
+    repoURL: https://github.com/theShus/uber-lite.git
+    targetRevision: dev
+    path: gitops/bootstrap/microservices
+  destination:
+    server: https://kubernetes.default.svc   # the ApplicationSet lives next to Argo CD, whatever it deploys to
+    namespace: argocd
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true

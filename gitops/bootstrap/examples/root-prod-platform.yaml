@@ -1,6 +1,6 @@
-# EXAMPLE ONLY: nothing applies this file. Argo CD renders root/templates/platform.yaml itself, inside root-prod.
+# EXAMPLE ONLY: nothing applies this file. Argo CD renders root/templates/2-platform-apps.yaml itself, inside root-prod.
 # The template makes one Application per component in root/values.yaml whose envs include prod: 32 on prod.
-# Reproduce: helm template root gitops/bootstrap/root --set env=prod --set cluster.name=ul-prod --show-only templates/platform.yaml
+# Reproduce: helm template root gitops/bootstrap/root --set env=prod --set cluster.name=ul-prod --show-only templates/2-platform-apps.yaml
 # (on the cluster, the cluster.* values come from Terraform: infra/terraform/argocd, valuesObject of root-prod)
 #
 # The 32 Applications on prod, by sync wave (a wave starts when every Application of the wave before is Healthy):
@@ -9,7 +9,7 @@
 #   2: aws-load-balancer-controller, cluster-issuers, karpenter-nodes, kong, loki, prometheus-adapter, secret-stores, tempo
 #   3: alloy, cloudflared-secret, data, external-dns, gateway, headroom, otel-collector
 #   4: cloudflared, db, kafka-ui, kubeview
-#   (5: the services Application, from home.yaml)
+#   (5: the services Application, from 3-microservices-app.yaml)
 #
 # Below: 4 of them, one per kind of source the template can render.
 #   namespaces-prod       a folder in this repo (plain YAML or Kustomize)

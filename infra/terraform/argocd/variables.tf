@@ -21,6 +21,11 @@ variable "argocd_chart_version" {
   default     = "10.10.5"
 }
 
+variable "revision" {
+  description = "Branch, tag or commit the root apps and the services follow. main, or dev to test before a merge: make up REVISION=dev"
+  type        = string
+  default     = "main"
+}
 
 # ----- SPOKE PART -----
 

@@ -45,6 +45,9 @@ ARGOCD_DIR := $(TF_DIR)/argocd
 # Using `?=` means Make only runs this AWS CLI check when a target actually uses $(SPOKES).
 SPOKES ?= $(shell aws eks describe-cluster --name ul-qa --region $(REGION) >/dev/null 2>&1 && echo qa)
 
+#The branch Argo CD deploys from. make up REVISION=dev tests a change on EKS before it is merged.
+REVISION ?= main
+
 # stop before anything touches AWS or state if ENV is a typo (ENV=prdo)
 guard-env:
 	@case "$(ENV)" in qa|prod) ;; *) echo "ENV must be qa or prod, not '$(ENV)'"; exit 1 ;; esac
@@ -114,14 +117,14 @@ argocd-init:
 
 # Installs or updates Argo CD on prod, registering whatever spokes currently exist in AWS
 argocd-up: argocd-init ## install or update Argo CD on prod, register running spokes
-	tools/aws/tf-apply-safe.sh $(ARGOCD_DIR) -var spokes=$(SPOKES)
+	tools/aws/tf-apply-safe.sh $(ARGOCD_DIR) -var spokes=$(SPOKES) -var revision=$(REVISION)
 	tools/ops/argocd-wait.sh prod
 
 # Used when tearing down QA (`make down ENV=qa`): we DO NOT uninstall Argo CD (prod still needs it!),
 # we just re-apply the layer with `spokes=` (empty) so Argo CD deletes QA's cluster Secret and `root-qa`.
 argocd-deregister: argocd-init ## remove QA from prod's Argo CD (part of make down ENV=qa)
 	@if aws eks describe-cluster --name ul-prod --region $(REGION) >/dev/null 2>&1; then \
-	  tools/aws/tf-apply-safe.sh $(ARGOCD_DIR) -var spokes=; \
+	  tools/aws/tf-apply-safe.sh $(ARGOCD_DIR) -var spokes= -var revision=$(REVISION); \
 	else \
 	  echo "== ul-prod doesn't exist: no hub to deregister from"; \
 	fi

@@ -15,6 +15,8 @@ configs:
         uber-lite/services: "true"
       annotations:
         uber-lite/image-prefix: ""
+        uber-lite/repo-url: https://github.com/theShus/uber-lite.git
+        uber-lite/revision: dev  # the branch this cluster follows: dev here, main on EKS
       config:
         tlsClientConfig:
           insecure: false

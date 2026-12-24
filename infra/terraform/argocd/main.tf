@@ -38,6 +38,13 @@ data "aws_eks_cluster" "spoke" {
 locals {
   image_prefix = "${data.terraform_remote_state.ci.outputs.registry}/uber-lite/"
 
+  # read by the services ApplicationSet: where the images are, and which repository and branch to deploy from
+  cluster_annotations = {
+    "uber-lite/image-prefix" = local.image_prefix
+    "uber-lite/repo-url"     = var.repo_url
+    "uber-lite/revision"     = var.revision
+  }
+
   # we load master secret arn from data output. WE NEED TRY() because make down destroys this layer and the data layer
   # at the same time (a RACE): once data is destroyed its state has no outputs, and reading a missing output is an error,
   # so the destroy of THIS layer would fail. try() gives "" instead; the precondition below still blocks an apply with ""
@@ -58,7 +65,7 @@ locals {
       in-cluster = {
         server      = "https://kubernetes.default.svc"                                                                                             # node-pool is for karpenter V
         labels      = { "uber-lite/env" = "prod", "uber-lite/services" = "true", "uber-lite/tracing" = "true", "uber-lite/node-pool" = "workers" } # 19.8, 22.4
-        annotations = { "uber-lite/image-prefix" = local.image_prefix }
+        annotations = local.cluster_annotations
         config      = { tlsClientConfig = { insecure = false } }
       }
     },
@@ -70,7 +77,7 @@ locals {
       for s in local.spokes : "ul-${s}" => {
         server      = data.aws_eks_cluster.spoke[s].endpoint                                                                                   # node-pool is for karpenter V
         labels      = { "uber-lite/env" = s, "uber-lite/services" = "true", "uber-lite/tracing" = "false", "uber-lite/node-pool" = "workers" } # no Collector on QA
-        annotations = { "uber-lite/image-prefix" = local.image_prefix }
+        annotations = local.cluster_annotations
         config = {
           awsAuthConfig   = { clusterName = "ul-${s}" }
           tlsClientConfig = { insecure = false, caData = data.aws_eks_cluster.spoke[s].certificate_authority[0].data }
@@ -83,31 +90,6 @@ locals {
   # why not yaml - because we want a one command cluster build, this way we can run the app as we run the terra argocd chart
   # else we would need to with a command / manually go to EKS and run the k apply -f root.yaml
   # + it has vpc id and other stuff in it that we want to hide
-  # OLD ROOT APP OF APPS FOR PROD, NEW MIXED LIST BELLOW
-  #  roots = {
-  #    root-prod = {
-  #      namespace = "argocd"
-  #      project   = "default"
-  #      source = {
-  #        repoURL        = var.repo_url
-  #        targetRevision = "main"
-  #        path           = "gitops/bootstrap/root"
-  #        helm = {
-  #          valuesObject = {
-  #            env = "prod"
-  #            cluster = {
-  #              name              = data.aws_eks_cluster.hub.name
-  #              region            = var.region
-  #              vpcId             = data.terraform_remote_state.network.outputs.vpc_id
-  #              dbMasterSecretArn = local.db_master_secret_arn
-  #            }
-  #          }
-  #        }
-  #      }
-  #      destination = { server = "https://kubernetes.default.svc", namespace = "argocd" }
-  #      syncPolicy  = { automated = { prune = true, selfHeal = true } }
-  #    }
-  #  }
 
   # ROOT APPLICATIONS (App of Apps per environment, both living inside prod's argocd namespace)
   roots = {
@@ -120,11 +102,12 @@ locals {
       finalizers = env == "prod" ? [] : ["resources-finalizer.argocd.argoproj.io"] # if we delete root app we delete all of their children, aka all else
       source = {
         repoURL        = var.repo_url
-        targetRevision = "main"
+        targetRevision = var.revision
         path           = "gitops/bootstrap/root"
         helm = {
           valuesObject = { # THIS OVERRIDES THE valyes.yaml (acts as valyes-prod.yaml). If we used an actuall file we would need valuesFiles: [] var
-            env = env
+            env      = env
+            revision = var.revision
             # Only prod ("home = true") renders AppProjects and the services ApplicationSet;
             # qa ("home = false") only renders its 9 platform components (no ingress/edge).
             home = env == "prod"

@@ -31,8 +31,9 @@ spec:
                 matchLabels:
                   uber-lite/services: "true"
           - git:
-              repoURL: https://github.com/theShus/uber-lite.git
-              revision: main
+              # from the cluster's annotations: dev follows the dev branch, EKS follows main (or make up REVISION=...)
+              repoURL: '{{ index .metadata.annotations "uber-lite/repo-url" }}'
+              revision: '{{ index .metadata.annotations "uber-lite/revision" }}'
               # A service runs in an environment only if it has that environment's values file
               # this is used in case we want to make a new app pod, we can add only values-dev and it wont be made in qa or prod
               files:
@@ -50,8 +51,8 @@ spec:
     spec:
       project: services
       source:
-        repoURL: https://github.com/theShus/uber-lite.git
-        targetRevision: main
+        repoURL: '{{ index .metadata.annotations "uber-lite/repo-url" }}'
+        targetRevision: '{{ index .metadata.annotations "uber-lite/revision" }}'
         path: charts/microservice
         helm:
           releaseName: '{{ .path.basename }}'

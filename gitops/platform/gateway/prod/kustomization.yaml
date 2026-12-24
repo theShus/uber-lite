@@ -31,3 +31,8 @@ patches:
         value:
           cert-manager.io/cluster-issuer: letsencrypt-prod
           cert-manager.io/private-key-algorithm: ECDSA
+
+    # CERT-MANAGER annotation is how the cert manager finds our gateway that was to have a TLS cert
+    # cert-manager then sees if the gateway hostname matches one of his cert hostnames if YES
+    # in the tls block see the name of the cert secret the gateway is referencing and create a secret that has that name
+    # THIS is how the gateway and cert-manager are connected

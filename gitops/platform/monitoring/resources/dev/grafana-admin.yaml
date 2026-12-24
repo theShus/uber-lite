@@ -1,5 +1,5 @@
 # dev only: Grafana's login in plain text, on purpose. dev is the kind cluster on the hub, reached only by port-forward,
-# and it has no ESO. Never do this on prod: there ESO generates the password inside the cluster (../prod/grafana-admin-secret.yaml).
+# and it has no ESO. Never do this on prod: there it comes from Parameter Store (../prod/grafana-admin-secret.yaml).
 apiVersion: v1
 kind: Secret
 metadata:

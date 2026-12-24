@@ -108,7 +108,7 @@ alertmanager:
 
 grafana:
   admin:
-    existingSecret: grafana-admin   # dev: plain Secret (monitoring/dev/grafana-admin.yaml); prod: ESO generator (monitoring/prod)
+    existingSecret: grafana-admin   # dev: plain Secret (monitoring/dev/grafana-admin.yaml); prod: Parameter Store, through ESO (monitoring/prod)
     userKey: admin-user
     passwordKey: admin-password
   resources:

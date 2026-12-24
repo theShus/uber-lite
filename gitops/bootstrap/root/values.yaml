@@ -81,7 +81,7 @@ components:
     namespace: external-secrets
     chart: {repo: https://charts.external-secrets.io, name: external-secrets, version: 2.15.0}
     values: [values.yaml]
-    resources: "resources/{{ .Values.env }}"   # the ClusterSecretStores, sync wave 1
+    resources: "resources/{{ .Values.env }}"   # the ClusterSecretStores (sync wave 1), Argo CD's password (2)
 
   # Stakater Reloader controller (no CRDs) — triggers rolling restarts when a Secret or ConfigMap changes
   reloader:

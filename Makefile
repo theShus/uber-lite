@@ -98,6 +98,10 @@ up: guard-env ## build a whole environment: make up ENV=prod
 	@if [ "$(ENV)" = prod ] && ! aws s3api head-object --bucket $(BUCKET) --key monitoring/terraform.tfstate >/dev/null 2>&1; then \
 	  echo "✗ no monitoring state: 'make tf-plan-monitoring && make tf-apply-monitoring' once first (19.7)"; exit 1; \
 	fi
+	@# Safety check 4: Argo CD's and Grafana's password must be in Parameter Store, or the waves stop at monitoring
+	@if [ "$(ENV)" = prod ] && ! aws ssm get-parameter --name /uber-lite/prod/ui/admin-password --region $(REGION) >/dev/null 2>&1; then \
+	  echo "✗ no UI password: 'tools/ops/ui-passwords.sh prod --set' once first"; exit 1; \
+	fi
 	@date '+== up $(ENV): start %T'
 	$(MAKE) network-up
 	@echo "== data and eks in parallel: each one's output appears when it finishes (~15 min)"

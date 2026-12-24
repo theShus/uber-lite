@@ -16,7 +16,7 @@
 apiVersion: argoproj.io/v1alpha1
 kind: ApplicationSet
 metadata:
-  name: services
+  name: microservices
   namespace: argocd
 spec:
   goTemplate: true
@@ -29,7 +29,7 @@ spec:
           - clusters:
               selector:
                 matchLabels:
-                  uber-lite/services: "true"
+                  uber-lite/microservices: "true"
           - git:
               # from the cluster's annotations: dev follows the dev branch, EKS follows main (or make up REVISION=...)
               repoURL: '{{ index .metadata.annotations "uber-lite/repo-url" }}'
@@ -41,15 +41,16 @@ spec:
 
   template:
     metadata:
-      name: '{{ .path.basename }}-{{ index .metadata.labels "uber-lite/env" }}'
+      # rider-api on the cluster Argo CD runs on; rider-api-qa on QA, whose cluster Secret carries the suffix "-qa"
+      name: '{{ .path.basename }}{{ index .metadata.annotations "uber-lite/app-suffix" | default "" }}'
       annotations:
         # only re-render apps when the chart or the service's folder changes, not with every push
         argocd.argoproj.io/manifest-generate-paths: '.;/gitops/microservices/{{ .path.basename }}'
       labels:
         uber-lite/env: '{{ index .metadata.labels "uber-lite/env" }}'
-        uber-lite/layer: services
+        uber-lite/layer: microservices
     spec:
-      project: services
+      project: microservices
       source:
         repoURL: '{{ index .metadata.annotations "uber-lite/repo-url" }}'
         targetRevision: '{{ index .metadata.annotations "uber-lite/revision" }}'

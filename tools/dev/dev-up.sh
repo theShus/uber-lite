@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # dev-up.sh [--reset]: build the dev environment on the hub from zero, or finish/repair one that exists.
-#   kind cluster → metrics-server → images → Argo CD → root-dev → TLS + DB secrets → wait until all green
+#   kind cluster → metrics-server → images → Argo CD → root → TLS + DB secrets → wait until all green
 # Every step is safe to run twice. --reset deletes the kind cluster first: everything inside it is lost.
 set -euo pipefail
 # shellcheck source=tools/lib.sh
@@ -47,7 +47,7 @@ helm --kube-context "$CTX" upgrade --install argocd argo-cd --repo https://argop
   --version "$ARGOCD_CHART" --namespace argocd --create-namespace \
   -f gitops/bootstrap/argocd/values.yaml -f gitops/bootstrap/argocd/values-dev.yaml --wait --timeout 10m
 
-step "5/7 root-dev, the app of apps"
+step "5/7 root, the app of apps"
 k apply -f gitops/bootstrap/dev/root.yaml
 
 # the namespaces component (wave 0) creates kong, data and uber-lite; the scripts below need them first

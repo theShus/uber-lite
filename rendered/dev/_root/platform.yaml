@@ -3,7 +3,7 @@
 apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:
-  name: cnpg-dev
+  name: cnpg
   namespace: argocd
   labels:
     uber-lite/env: dev
@@ -24,7 +24,7 @@ spec:
         valueFiles:
           - $values/gitops/platform/cnpg/values.yaml
     - repoURL: https://github.com/theShus/uber-lite.git
-      targetRevision: main
+      targetRevision: dev
       ref: values
   syncPolicy:
     automated:
@@ -46,7 +46,7 @@ spec:
 apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:
-  name: data-dev
+  name: data
   namespace: argocd
   labels:
     uber-lite/env: dev
@@ -60,7 +60,7 @@ spec:
     namespace: data
   source:
     repoURL: https://github.com/theShus/uber-lite.git
-    targetRevision: main
+    targetRevision: dev
     path: gitops/platform/data/dev
   syncPolicy:
     automated:
@@ -82,7 +82,7 @@ spec:
 apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:
-  name: gateway-dev
+  name: gateway
   namespace: argocd
   labels:
     uber-lite/env: dev
@@ -96,7 +96,7 @@ spec:
     namespace: kong
   source:
     repoURL: https://github.com/theShus/uber-lite.git
-    targetRevision: main
+    targetRevision: dev
     path: gitops/platform/kong/resources/dev
   syncPolicy:
     automated:
@@ -118,7 +118,7 @@ spec:
 apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:
-  name: gateway-api-crds-dev
+  name: gateway-api-crds
   namespace: argocd
   labels:
     uber-lite/env: dev
@@ -154,7 +154,7 @@ spec:
 apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:
-  name: keda-dev
+  name: keda
   namespace: argocd
   labels:
     uber-lite/env: dev
@@ -175,7 +175,7 @@ spec:
         valueFiles:
           - $values/gitops/platform/keda/values.yaml
     - repoURL: https://github.com/theShus/uber-lite.git
-      targetRevision: main
+      targetRevision: dev
       ref: values
   ignoreDifferences:
     - group: apiregistration.k8s.io
@@ -209,7 +209,7 @@ spec:
 apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:
-  name: kong-dev
+  name: kong
   namespace: argocd
   labels:
     uber-lite/env: dev
@@ -231,7 +231,7 @@ spec:
           - $values/gitops/platform/kong/values.yaml
           - $values/gitops/platform/kong/values-dev.yaml
     - repoURL: https://github.com/theShus/uber-lite.git
-      targetRevision: main
+      targetRevision: dev
       ref: values
   ignoreDifferences:
     - jsonPointers:
@@ -268,7 +268,7 @@ spec:
 apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:
-  name: kube-prometheus-stack-dev
+  name: kube-prometheus-stack
   namespace: argocd
   labels:
     uber-lite/env: dev
@@ -289,7 +289,7 @@ spec:
         valueFiles:
           - $values/gitops/platform/monitoring/values.yaml
     - repoURL: https://github.com/theShus/uber-lite.git
-      targetRevision: main
+      targetRevision: dev
       ref: values
   syncPolicy:
     automated:
@@ -311,7 +311,7 @@ spec:
 apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:
-  name: monitoring-dev
+  name: monitoring
   namespace: argocd
   labels:
     uber-lite/env: dev
@@ -325,7 +325,7 @@ spec:
     namespace: monitoring
   source:
     repoURL: https://github.com/theShus/uber-lite.git
-    targetRevision: main
+    targetRevision: dev
     path: gitops/platform/monitoring/resources/dev
   syncPolicy:
     automated:
@@ -347,7 +347,7 @@ spec:
 apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:
-  name: namespaces-dev
+  name: namespaces
   namespace: argocd
   labels:
     uber-lite/env: dev
@@ -361,7 +361,7 @@ spec:
     namespace: default
   source:
     repoURL: https://github.com/theShus/uber-lite.git
-    targetRevision: main
+    targetRevision: dev
     path: gitops/platform/namespaces/dev
   syncPolicy:
     automated:
@@ -383,7 +383,7 @@ spec:
 apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:
-  name: prometheus-adapter-dev
+  name: prometheus-adapter
   namespace: argocd
   labels:
     uber-lite/env: dev
@@ -404,7 +404,7 @@ spec:
         valueFiles:
           - $values/gitops/platform/prometheus-adapter/values.yaml
     - repoURL: https://github.com/theShus/uber-lite.git
-      targetRevision: main
+      targetRevision: dev
       ref: values
   syncPolicy:
     automated:
@@ -426,7 +426,7 @@ spec:
 apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:
-  name: prometheus-crds-dev
+  name: prometheus-crds
   namespace: argocd
   labels:
     uber-lite/env: dev
@@ -445,7 +445,7 @@ spec:
       helm:
         releaseName: prometheus-crds            # not the Application's name: resource names derive from it
     - repoURL: https://github.com/theShus/uber-lite.git
-      targetRevision: main
+      targetRevision: dev
       ref: values
   syncPolicy:
     automated:
@@ -467,7 +467,7 @@ spec:
 apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:
-  name: strimzi-dev
+  name: strimzi
   namespace: argocd
   labels:
     uber-lite/env: dev
@@ -488,7 +488,7 @@ spec:
         valueFiles:
           - $values/gitops/platform/strimzi/values.yaml
     - repoURL: https://github.com/theShus/uber-lite.git
-      targetRevision: main
+      targetRevision: dev
       ref: values
   syncPolicy:
     automated:
@@ -510,7 +510,7 @@ spec:
 apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:
-  name: vpa-dev
+  name: vpa
   namespace: argocd
   labels:
     uber-lite/env: dev
@@ -531,7 +531,7 @@ spec:
         valueFiles:
           - $values/gitops/platform/vpa/values.yaml
     - repoURL: https://github.com/theShus/uber-lite.git
-      targetRevision: main
+      targetRevision: dev
       ref: values
   syncPolicy:
     automated:

@@ -1,5 +1,5 @@
 {{- /*
-  Generates one Argo CD Application (<component>-<env>) per platform component enabled for .Values.env.
+  Generates one Argo CD Application (<component>, or <component>-qa for QA) per platform component enabled for .Values.env.
   - Orders rollout via argocd.argoproj.io/sync-wave (requires the custom Application health check in argocd-cm).
   - Supports two source modes:
       1. External Helm chart + this repo mounted as $values (pins releaseName to the component name).
@@ -14,7 +14,7 @@
 apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:
-  name: {{ $name }}-{{ $.Values.env }}
+  name: {{ $name }}{{ include "root.suffix" $ }}
   namespace: {{ $.Values.argocdNamespace }}
   labels:
     uber-lite/env: {{ $.Values.env }}

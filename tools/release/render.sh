@@ -38,7 +38,7 @@ place() {
 }
 
 for env in "${envs[@]}"; do
-  # what gitops/bootstrap/services/applicationset.yaml adds per cluster (labels and annotations from Terraform)
+  # what gitops/bootstrap/microservices/applicationset.yaml adds per cluster (labels and annotations from Terraform)
   case $env in
     dev)  prefix="";                      tracing=false; pool="";      digest="" ;;
     qa)   prefix="<registry>/uber-lite/"; tracing=false; pool=workers; digest=$fake_digest ;;
@@ -65,7 +65,7 @@ for env in "${envs[@]}"; do
     # dev: values-dev.yaml. qa/prod: what infra/terraform/argocd passes in (valuesObject),
     # with placeholders for anything that holds an AWS ID or comes from Terraform state
     if [ "$env" = dev ]; then
-      args=(-f gitops/bootstrap/root/values-dev.yaml)
+      args=(-f gitops/bootstrap/root/values-dev.yaml --set revision=dev)   # as gitops/bootstrap/dev/root.yaml
     else
       args=(--set env="$env" --set-string cluster.name="ul-$env"
         --set-string cluster.vpcId='<vpc-id>' --set-string cluster.dbMasterSecretArn='<db-master-secret-arn>')

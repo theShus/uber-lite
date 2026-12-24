@@ -1,8 +1,8 @@
 {{- /*
   Renders hub-only resources when .Values.home is true (dev and prod; skipped on the qa spoke):
   - AppProject "platform" (wave -1): cluster-wide permissions for platform infrastructure components.
-  - AppProject "services" (wave -1): locked to this repo, the uber-lite namespace, and namespace-scoped resources only.
-  - Application "services" (wave 5): deploys gitops/bootstrap/services (the services ApplicationSet) onto the hub
+  - AppProject "microservices" (wave -1): locked to this repo, the uber-lite namespace, and namespace-scoped resources only.
+  - Application "microservices" (wave 5): deploys gitops/bootstrap/microservices (the microservices ApplicationSet) onto the hub
     after platform waves 0–4 reach Healthy.
 */ -}}
 
@@ -28,12 +28,12 @@ spec:
     - group: "*"
       kind: "*"
 ---
-# AppProject limiter for "services Application-s", the actaull app pods we are launcing using the ApplicationSet (gitops\bootstrap\services\applicationset.yaml)
+# AppProject limiter for "microservices Application-s", the actaull app pods we are launcing using the ApplicationSet (gitops/bootstrap/microservices/applicationset.yaml)
 
 apiVersion: argoproj.io/v1alpha1
 kind: AppProject
 metadata:
-  name: services
+  name: microservices
   namespace: {{ .Values.argocdNamespace }}
   annotations:
     argocd.argoproj.io/sync-wave: "-1"
@@ -51,10 +51,10 @@ spec:
 apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:
-  name: services
+  name: microservices
   namespace: {{ .Values.argocdNamespace }}
   labels:
-    uber-lite/layer: services
+    uber-lite/layer: microservices
   annotations:
     argocd.argoproj.io/sync-wave: "5"
 spec:
@@ -62,7 +62,7 @@ spec:
   source:
     repoURL: {{ .Values.repoURL }}
     targetRevision: {{ .Values.revision }}
-    path: gitops/bootstrap/services
+    path: gitops/bootstrap/microservices
   destination:
     server: https://kubernetes.default.svc   # the ApplicationSet lives next to Argo CD, whatever it deploys to
     namespace: {{ .Values.argocdNamespace }}

@@ -6,7 +6,7 @@ autoscaling:
 
 route:
   hostnames:
-    internal: ["pricing.dev.shus.world"]
+    internal: ["pricing.dev.uberlite.xyz"]
 
 vpa:
   enabled: true                  # recommendations only (updateMode Off): VPA's recommender runs on dev (21.7)

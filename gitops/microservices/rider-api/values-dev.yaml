@@ -8,7 +8,7 @@ autoscaling:
 
 route:
   hostnames:
-    internal: ["api.dev.shus.world"]
+    internal: ["api.dev.uberlite.xyz"]
 
 networkPolicy:
   extraAllowTo:

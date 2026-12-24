@@ -15,5 +15,5 @@ if ! jq -e '.metadata.annotations["cert-manager.io/issuer-name"]' <<<"$secret" >
   echo "== aws-wildcard-tls wasn't issued by cert-manager (a placeholder?): not saved"; exit 0
 fi
 jq 'del(.metadata.uid, .metadata.resourceVersion, .metadata.creationTimestamp, .metadata.managedFields, .metadata.ownerReferences)' <<<"$secret" |
-  aws s3 cp - "s3://$BUCKET/tls/$ENV/aws-wildcard-tls.json" --only-show-errors
+  aws s3 cp - "s3://$BUCKET/tls/$ENV/aws.uberlite.xyz.json" --only-show-errors
 echo "== saved kong/aws-wildcard-tls to s3://$BUCKET/tls/$ENV/"

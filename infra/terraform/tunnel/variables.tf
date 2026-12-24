@@ -1,5 +1,10 @@
-variable "domain" { type = string }
-variable "cloudflare_zone_id" { type = string }
+# The public domain. Everything public is built from it: api.<domain>, grafana.<domain>, ...
+# The internal names are under aws.<domain>. Not a secret: it's in DNS and in the Gateway.
+variable "domain" {
+  type    = string
+  default = "uberlite.xyz"
+}
+
 variable "cloudflare_account_id" { type = string }
 
 variable "env" {
@@ -9,12 +14,16 @@ variable "env" {
 
 
 # ---- Cloudflare Access in front of Argo CD's UI ------------------------
-# Real values live only in terraform.tfvars (gitignored): emails and IDs stay out of the public repo.
+# Emails and account IDs live only in terraform.tfvars (gitignored): they stay out of the public repo.
+# What stays there: cloudflare_account_id, access_emails, google_idp_id.
 
 # Zero Trust organization name: <team>.cloudflareaccess.com hosts the login page and
 # the public keys cloudflared uses to check Access tokens (main.tf, origin_request.access).
 
-variable "cloudflare_team_name" { type = string }
+variable "cloudflare_team_name" {
+  type    = string
+  default = "icy-smoke-f157" # not a secret: everyone who opens a UI sees it in the login page's address
+}
 
 # Who may open Argo CD's UI. Google proves who you are; this list decides whether you get in.
 

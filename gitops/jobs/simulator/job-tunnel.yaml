@@ -2,7 +2,7 @@
 # request-id, opentelemetry) -> the services. job.yaml goes straight to the Services and skips all of that.
 # Every ride's trace then starts with a `kong` span, and every request carries an X-Request-ID.
 #
-# Run (hub, ~/uber-lite; prod only: dev has no tunnel to api.shus.world):
+# Run (hub, ~/uber-lite; prod only: dev has no tunnel to api.uberlite.xyz):
 #   make sim-api MIN=10       or   tools/ops/sim.sh api 10 [extra simulator flags]
 # The script swaps in the newest ECR image and the duration, then applies this file.
 #
@@ -32,8 +32,8 @@ spec:
           # 4 drivers spread over Berlin cover most pickups within matching's 3/10 km radii (driver TTL is 60 s)
           args: ["--drivers", "4", "--ping-interval", "10", "--riders", "10", "--duration", "5m"]
           env:
-            - {name: RIDER_API, value: "https://api.shus.world"}
-            - {name: DRIVER_API, value: "https://api.shus.world"}
+            - {name: RIDER_API, value: "https://api.uberlite.xyz"}
+            - {name: DRIVER_API, value: "https://api.uberlite.xyz"}
             - name: RIDER_API_KEY          # sent as the apikey header; Kong's key-auth on /rides
               valueFrom:
                 secretKeyRef: {name: partner-app-key, key: key}

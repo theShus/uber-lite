@@ -1,6 +1,7 @@
 route:
   hostnames:
-    internal: ["api.aws.shus.world"]
+    public: ["api.uberlite.xyz"]       # through Cloudflare
+    internal: ["api.aws.uberlite.xyz"]
 
 networkPolicy:
   extraAllowTo:

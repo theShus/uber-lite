@@ -40,5 +40,9 @@ for r in "${regions[@]}"; do
   check "RDS databases" aws rds describe-db-instances "${q[@]}" --query 'DBInstances[].DBInstanceIdentifier'
 done
 
+echo "== global"
+# a private zone goes away with the network layer; the public aws.uberlite.xyz zone stays on purpose
+check "Private DNS zones" aws route53 list-hosted-zones --output text --query 'HostedZones[?Config.PrivateZone].Name'
+
 if [ "$found" -eq 0 ]; then echo "✅ Nothing billing found."; else echo "❌ Something is still running (see ✗ / ? lines)."; fi
 exit "$found"

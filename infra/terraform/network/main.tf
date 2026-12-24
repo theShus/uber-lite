@@ -1,7 +1,6 @@
 locals {
   # One entry per tier: how many bits to add to the /16, and which block number the first AZ gets.
   tiers = {
-    public  = { newbits = 8, first = 0 } # /24s: 10.0.0.0, 10.0.1.0
     private = { newbits = 3, first = 1 } # /19s: 10.0.32.0, 10.0.64.0
     # AZ 1 (netnum = 1): 10.0.32.0/19 → 10.0.32.0 – 10.0.63.255
     # AZ 2 (netnum = 2): 10.0.64.0/19 → 10.0.64.0 – 10.0.95.255
@@ -9,7 +8,7 @@ locals {
     data = { newbits = 8, first = 200 } # /24s: 10.0.200.0, 10.0.201.0, 10.0.202.0 (services allow 10.0.200.0/22)
   }
 
-  # Flatten tiers × AZs into one map: "public-a" => { tier, az, cidr }
+  # Flatten tiers × AZs into one map: "private-a" => { tier, az, cidr }
   subnets = merge([
     for tier, t in local.tiers : {
       for i, az in var.azs :
@@ -39,13 +38,13 @@ resource "aws_subnet" "this" {
   tags = merge(
     { Name = "ul-${var.env}-${each.key}", tier = each.value.tier },
     # Tags the AWS Load Balancer Controller uses to find subnets (topic 16):
-    each.value.tier == "public" ? { "kubernetes.io/role/elb" = "1" } : {},
-    # each.value.tier == "private" ? { "kubernetes.io/role/internal-elb" = "1" } : {} # old, no karpenter
+    # internal-elb: the AWS Load Balancer Controller puts internal load balancers here. No subnet has the elb tag: nothing is public.
     # Karpenter's EC2NodeClass finds the nodes' subnets by this tag, one VPC serves QA and prod, so not a cluster name
     each.value.tier == "private" ? { "kubernetes.io/role/internal-elb" = "1", "karpenter.sh/discovery" = "uber-lite" } : {}
   )
 }
 
+# Only the NAT gateway uses it. No subnet has a route to it, so nothing in the VPC can be reached from outside.
 resource "aws_internet_gateway" "this" {
   vpc_id = aws_vpc.this.id
   tags   = { Name = "ul-${var.env}-igw" }

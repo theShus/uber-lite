@@ -78,13 +78,12 @@ spec:
     - ports:                                  # the tunnel to Cloudflare's edge
         - {protocol: TCP, port: 7844}
         - {protocol: UDP, port: 7844}
-    - to:                                     # Kong's proxy pods (the Service's 443 → 8443)
-        - namespaceSelector:
-            matchLabels: {kubernetes.io/metadata.name: kong}
-          podSelector:
-            matchLabels: {app.kubernetes.io/name: gateway}
+    # The internal NLB in front of Kong. A NetworkPolicy can't name a load balancer and its addresses change every
+    # session, so this allows the whole VPC range on 443. Kong still checks the API key.
+    - to:
+        - ipBlock: {cidr: 10.0.0.0/16}
       ports:
-        - {protocol: TCP, port: 8443}
+        - {protocol: TCP, port: 443}
 
     # Argo CD's UI, through the argocd.<domain> tunnel rule (18.7). Its own rule, because the port differs:
     # a NetworkPolicy sees the POD's port, after the Service's DNAT (80 → 8080), not the Service's 80.

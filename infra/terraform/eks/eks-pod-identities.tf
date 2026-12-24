@@ -62,7 +62,7 @@ module "external_dns_pod_identity" {
   use_name_prefix               = false
   policy_name_prefix            = "${local.name}-"
   attach_external_dns_policy    = true
-  external_dns_hosted_zone_arns = [local.zone_arn]
+  external_dns_hosted_zone_arns = [local.net.internal_zone_arn] # the private zone only; the public one is cert-manager's
 
   associations = {
     this = {

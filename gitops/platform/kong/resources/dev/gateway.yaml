@@ -1,0 +1,30 @@
+# dev: internal names only. The certificate is self-signed (tools/dev/selfsigned-tls.sh).
+apiVersion: gateway.networking.k8s.io/v1
+kind: Gateway
+metadata:
+  name: uber-lite
+  namespace: kong
+  labels:
+    app.kubernetes.io/part-of: uber-lite
+spec:
+  gatewayClassName: kong
+  listeners:
+    - name: http                      # only for the redirect to HTTPS
+      port: 80
+      protocol: HTTP
+      hostname: "*.dev.uberlite.xyz"
+      allowedRoutes:
+        namespaces: {from: Same}      # same means only from Kong NS, because we will use annotation to set redirect to HTTPS
+    - name: https
+      port: 443
+      protocol: HTTPS
+      hostname: "*.dev.uberlite.xyz"
+      tls:
+        mode: Terminate
+        certificateRefs:
+          - {kind: Secret, name: dev-wildcard-tls}
+      allowedRoutes:
+        namespaces:
+          from: Selector              # only namespaces that carry this label may attach routes
+          selector:
+            matchLabels: {gateway-access: "true"}

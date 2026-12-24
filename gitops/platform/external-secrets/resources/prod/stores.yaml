@@ -8,6 +8,7 @@ metadata:
   name: aws-secrets-apps
   labels:
     app.kubernetes.io/part-of: uber-lite
+  annotations: {argocd.argoproj.io/sync-wave: "1"}   # after the operator (wave 0)
 spec:
   provider:
     aws:
@@ -25,6 +26,7 @@ metadata:
   name: aws-secrets-rds-master
   labels:
     app.kubernetes.io/part-of: uber-lite
+  annotations: {argocd.argoproj.io/sync-wave: "1"}   # after the operator (wave 0)
 spec:
   provider:
     aws:
@@ -35,11 +37,12 @@ spec:
         - data # samo namespace gde se izvršava db-bootstrap Job
 ---
 apiVersion: external-secrets.io/v1
-kind: ClusterSecretStore # connection cloudflared NS to the tunnel token in Parameter store
+kind: ClusterSecretStore # Parameter Store: the tunnel token (cloudflared NS), the UI password (monitoring and argocd NS)
 metadata:
   name: aws-parameter-store
   labels:
     app.kubernetes.io/part-of: uber-lite
+  annotations: {argocd.argoproj.io/sync-wave: "1"}   # after the operator (wave 0)
 spec:
   provider:
     aws:
@@ -49,3 +52,5 @@ spec:
   conditions:
     - namespaces:
         - cloudflared
+        - monitoring
+        - argocd

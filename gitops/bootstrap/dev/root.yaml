@@ -31,3 +31,6 @@ spec:
     automated:
       prune: true
       selfHeal: true
+    retry:                          # an app that is Degraded for a moment fails root's whole sync; the default is 5 retries
+      limit: 20
+      backoff: {duration: 10s, factor: 2, maxDuration: 1m}

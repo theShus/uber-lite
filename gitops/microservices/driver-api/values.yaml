@@ -38,6 +38,27 @@ extraObjects:
 
 team: drivers
 
+# driver-api on requests per second and CPU, through KEDA: it asks Prometheus itself, no prometheus-adapter in between.
+# The highest proposal of the two wins, as in any HPA.
+autoscaling:
+  enabled: false                       # KEDA creates and owns the HPA (keda-hpa-driver-api)
+keda:
+  enabled: true
+  minReplicaCount: 2
+  maxReplicaCount: 5
+  behavior:
+    scaleDown:
+      stabilizationWindowSeconds: 120  # the edge sheds pods faster than the 5-minute default
+  triggers:
+    - type: prometheus
+      metadata:
+        serverAddress: http://kube-prometheus-stack-prometheus.monitoring.svc:9090
+        query: sum(rate(http_requests_total{namespace="uber-lite", job="driver-api"}[2m]))   # the whole service, not per pod
+        threshold: "50"                # one pod per 50 requests per second (low on purpose, so the simulator crosses it)
+    - type: cpu
+      metricType: Utilization
+      metadata: {value: "70"}          # percent of the CPU request
+
 # Drivers are users too: if their location pings don't get through, matching can't see them,
 # and nothing on the rider side would notice. 202 = accepted; 503 = the Kafka producer's local buffer is full.
 # 99, not 99.5: a lost ping is replaced by the next one 2 s later, a lost ride request is not.

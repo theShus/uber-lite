@@ -12,6 +12,7 @@ metadata:
     app.kubernetes.io/managed-by: Helm
     helm.sh/chart: microservice-0.14.0
 spec:
+  # replicas: 2 # FIELD PUT IN IF FOR HPA/KEDA
   revisionHistoryLimit: 5
   strategy:
     type: RollingUpdate

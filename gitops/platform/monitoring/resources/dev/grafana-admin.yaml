@@ -6,6 +6,7 @@ metadata:
   name: grafana-admin
   namespace: monitoring
   labels: {app.kubernetes.io/part-of: uber-lite}
+  annotations: {argocd.argoproj.io/sync-wave: "-1"}   # before the chart: Grafana can't start without it
 type: Opaque
 stringData:
   admin-user: admin

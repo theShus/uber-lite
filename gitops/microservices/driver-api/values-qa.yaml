@@ -4,5 +4,9 @@ route:
 extraObjects: []                  # no Kong on QA, so no KongPlugin CRD either
 image:
   digest: sha256:acb498a23dd6207dcfcca0c2bb45912505c2c3bd60d01c6c3948bc0231576a5e
-autoscaling:
-  minReplicas: 1
+keda:
+  minReplicaCount: 1
+  triggers:                            # CPU only: QA's Prometheus is an agent, there is nothing to query
+    - type: cpu
+      metricType: Utilization
+      metadata: {value: "70"}

@@ -1,0 +1,31 @@
+---
+# Source: microservice/templates/scaledobject.yaml
+apiVersion: keda.sh/v1alpha1
+kind: ScaledObject
+metadata:
+  name: driver-api
+  labels:
+    app.kubernetes.io/name: driver-api
+    app.kubernetes.io/instance: driver-api
+    app.kubernetes.io/version: "0.1.0"
+    app.kubernetes.io/part-of: uber-lite
+    app.kubernetes.io/managed-by: Helm
+    helm.sh/chart: microservice-0.14.0
+spec:
+  scaleTargetRef:
+    name: driver-api
+  minReplicaCount: 1
+  maxReplicaCount: 5
+  pollingInterval: 30
+  cooldownPeriod: 300
+  initialCooldownPeriod: 0
+  advanced:
+    horizontalPodAutoscalerConfig:
+      behavior:
+        scaleDown:
+          stabilizationWindowSeconds: 120
+  triggers:
+    - metadata:
+        value: "70"
+      metricType: Utilization
+      type: cpu

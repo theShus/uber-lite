@@ -2,15 +2,18 @@
   Waves 0-4: the platform, everything listed under components: in values.yaml.
   Generates one Argo CD Application (<component>, or <component>-qa for QA) per platform component enabled for .Values.env.
   - Orders rollout via argocd.argoproj.io/sync-wave (requires the custom Application health check in argocd-cm).
-  - Supports two source modes:
-      1. External Helm chart + this repo mounted as $values (pins releaseName to the component name).
-      2. Git directory (plain YAML or Kustomize, with optional external repo/revision and kustomizePatches).
+  - One component = one folder = one Application: gitops/platform/<component>/. Three shapes:
+      1. chart:      a Helm chart, its value files from the folder ($values), and optionally `resources:`,
+                     a subfolder of plain manifests (its ClusterIssuers, its Gateway, ...) as a third source.
+      2. no chart:   the folder itself (plain YAML or Kustomize), or `path:`, a subfolder of it.
+      3. repo:       a folder in someone else's repository (gateway-api-crds); then `path:` is used as written.
   - Applies ServerSideApply (for large CRDs), SkipDryRunOnMissingResource, CreateNamespace, retry backoff,
     and RespectIgnoreDifferences whenever ignoreDifferences is configured.
 */ -}}
 
 {{- range $name, $c := .Values.components }}
 {{- if and (has $.Values.env $c.envs) (not (has $name ($.Values.skip | default list))) }}
+{{- $dir := printf "gitops/platform/%s" $name }}
 ---
 apiVersion: argoproj.io/v1alpha1
 kind: Application
@@ -33,12 +36,12 @@ spec:
       chart: {{ $c.chart.name }}
       targetRevision: {{ $c.chart.version }}
       helm:
-        releaseName: {{ $name }}            # not the Application's name: resource names derive from it
+        releaseName: {{ $c.releaseName | default $name }}   # not the Application's name: resource names derive from it
         {{- /* no value files (prometheus-crds) = no valueFiles key: an empty one renders null, which Argo's schema rejects */}}
         {{- with $c.values }}
         valueFiles:
           {{- range . }}
-          - $values/{{ tpl . $ }}
+          - $values/{{ $dir }}/{{ tpl . $ }}
           {{- end }}
         {{- end }}
         {{- with $c.parameters }}
@@ -51,11 +54,25 @@ spec:
     - repoURL: {{ $.Values.repoURL }}
       targetRevision: {{ $.Values.revision }}
       ref: values
+    {{- with $c.resources }}
+    - repoURL: {{ $.Values.repoURL }}
+      targetRevision: {{ $.Values.revision }}
+      path: {{ $dir }}/{{ tpl . $ }}
+      {{- with $c.kustomizePatches }}
+      kustomize:
+        patches:
+          {{- tpl (toYaml .) $ | nindent 10 }}
+      {{- end }}
+    {{- end }}
   {{- else }}
   source:
     repoURL: {{ $c.repo | default $.Values.repoURL }}
     targetRevision: {{ $c.revision | default $.Values.revision }}
-    path: {{ tpl $c.path $ }}
+    {{- if $c.repo }}
+    path: {{ $c.path }}
+    {{- else }}
+    path: {{ $dir }}{{ with $c.path }}/{{ tpl . $ }}{{ end }}
+    {{- end }}
     {{- with $c.kustomizePatches }}
     kustomize:
       patches:

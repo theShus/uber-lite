@@ -29,6 +29,33 @@ tests:
       - failedTemplate:
           errorMessage: image.repository is required
 
+  - it: names the image by tag and digest when it has both
+    template: deployment.yaml
+    set:
+      image: {repository: example/app, tag: "v1.0.7", digest: "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].image
+          value: example/app:v1.0.7@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+
+  - it: names the image by digest alone
+    template: deployment.yaml
+    set:
+      image: {repository: example/app, tag: "", digest: "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].image
+          value: example/app@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+
+  - it: names the image by tag alone (dev)
+    template: deployment.yaml
+    set:
+      image: {repository: example/app, tag: "dev", digest: ""}
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].image
+          value: example/app:dev
+
   - it: adds the grpc port only for gRPC services
     template: deployment.yaml
     set:

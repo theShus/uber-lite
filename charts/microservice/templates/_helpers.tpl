@@ -24,11 +24,12 @@ helm.sh/chart: {{ printf "%s-%s" .Chart.Name .Chart.Version | replace "+" "_" | 
 {{- end -}}
 
 
-{{/* repository@digest, ili repository:tag. Render pada ako repository nije postavljen. */}}
+{{/* repo:tag@digest (qa, prod), repo@digest, or repo:tag (dev). With a digest the node pulls by the digest; the tag is there
+     for people. Fails without a repository. */}}
 {{- define "microservice.image" -}}
 {{- $repo := required "image.repository is required" .Values.image.repository -}}
 {{- if .Values.image.digest -}}
-{{ $repo }}@{{ .Values.image.digest }}
+{{ $repo }}{{ with .Values.image.tag }}:{{ . }}{{ end }}@{{ .Values.image.digest }}
 {{- else -}}
 {{ $repo }}:{{ .Values.image.tag | default .Chart.AppVersion }}
 {{- end -}}

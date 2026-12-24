@@ -18,7 +18,8 @@ esac
 if [ "$env_arg" = all ]; then envs=(dev qa prod); else envs=("$env_arg"); fi
 
 # The image version is left out on purpose: it changes with every deploy and lives in values-<env>.yaml.
-# qa/prod get a fake digest (64 zeros: the chart schema wants the sha256 shape), dev keeps its tag "dev".
+# qa/prod get a fake tag and digest (64 zeros: the chart schema wants the sha256 shape), dev keeps its tag "dev".
+fake_tag=v0.0.0
 fake_digest="sha256:$(printf '0%.0s' {1..64})"
 
 # helm --output-dir writes <dir>/<chart>/templates/<file>.yaml: move that folder to $2 and tidy the files
@@ -40,9 +41,9 @@ place() {
 for env in "${envs[@]}"; do
   # what gitops/bootstrap/microservices/applicationset.yaml adds per cluster (labels and annotations from Terraform)
   case $env in
-    dev)  prefix="";                      tracing=false; pool="";      digest="" ;;
-    qa)   prefix="<registry>/uber-lite/"; tracing=false; pool=workers; digest=$fake_digest ;;
-    prod) prefix="<registry>/uber-lite/"; tracing=true;  pool=workers; digest=$fake_digest ;;
+    dev)  prefix="";                      tracing=false; pool="";      tag=dev;       digest="" ;;
+    qa)   prefix="<registry>/uber-lite/"; tracing=false; pool=workers; tag=$fake_tag; digest=$fake_digest ;;
+    prod) prefix="<registry>/uber-lite/"; tracing=true;  pool=workers; tag=$fake_tag; digest=$fake_digest ;;
     *) echo "✗ env is dev, qa, prod or all, not '$env'" >&2; exit 1 ;;
   esac
 
@@ -54,7 +55,7 @@ for env in "${envs[@]}"; do
     tmp=$(mktemp -d)
     helm template "$svc" charts/microservice --namespace uber-lite "${files[@]}" \
       --set-string image.repository="$prefix$svc" \
-      --set-string image.digest="$digest" \
+      --set-string image.tag="$tag" --set-string image.digest="$digest" \
       --set tracing.enabled="$tracing" \
       --set-string nodePool="$pool" \
       --output-dir "$tmp" >/dev/null

@@ -7,10 +7,10 @@ metadata:
   labels:
     app.kubernetes.io/name: rider-api
     app.kubernetes.io/instance: rider-api
-    app.kubernetes.io/version: "0.1.0"
+    app.kubernetes.io/version: "v0.0.0"
     app.kubernetes.io/part-of: uber-lite
     app.kubernetes.io/managed-by: Helm
-    helm.sh/chart: microservice-0.14.0
+    helm.sh/chart: microservice-0.14.1
   annotations: # Reloader reads these from the Deployment, not from the pod template
     secret.reloader.stakater.com/reload: rider-api-db
 spec:
@@ -29,12 +29,12 @@ spec:
       labels:
         app.kubernetes.io/name: rider-api
         app.kubernetes.io/instance: rider-api
-        app.kubernetes.io/version: "0.1.0"
+        app.kubernetes.io/version: "v0.0.0"
         app.kubernetes.io/part-of: uber-lite
         app.kubernetes.io/managed-by: Helm
-        helm.sh/chart: microservice-0.14.0
+        helm.sh/chart: microservice-0.14.1
       annotations:
-        checksum/config: a67d9216281b33930b40c78b966e84891ef7c7eda4146d8141c456116f55a5d9
+        checksum/config: f40597d50df0c315faa62aa101fb0cbb0347c1d77b392dc92bb46ac7af2d3736
         # /tmp is scratch space: Cluster Autoscaler may drain the node anyway (22.1 §4). Karpenter doesn't ask.
         cluster-autoscaler.kubernetes.io/safe-to-evict-local-volumes: tmp
     spec:
@@ -65,7 +65,7 @@ spec:
           effect: NoSchedule
       containers:
         - name: app
-          image: <registry>/uber-lite/rider-api@sha256:0000000000000000000000000000000000000000000000000000000000000000
+          image: <registry>/uber-lite/rider-api:v0.0.0@sha256:0000000000000000000000000000000000000000000000000000000000000000
           imagePullPolicy: IfNotPresent
           ports:
             - name: http

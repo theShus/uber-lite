@@ -10,7 +10,7 @@ metadata:
     app.kubernetes.io/version: "dev"
     app.kubernetes.io/part-of: uber-lite
     app.kubernetes.io/managed-by: Helm
-    helm.sh/chart: microservice-0.14.0
+    helm.sh/chart: microservice-0.14.1
 data:
   LOG_LEVEL: "INFO"
   VALKEY_URL: "redis://valkey.data:6379/0"

@@ -7,10 +7,10 @@ metadata:
   labels:
     app.kubernetes.io/name: payment-service
     app.kubernetes.io/instance: payment-service
-    app.kubernetes.io/version: "0.1.0"
+    app.kubernetes.io/version: "v0.0.0"
     app.kubernetes.io/part-of: uber-lite
     app.kubernetes.io/managed-by: Helm
-    helm.sh/chart: microservice-0.14.0
+    helm.sh/chart: microservice-0.14.1
   annotations: # Reloader reads these from the Deployment, not from the pod template
     secret.reloader.stakater.com/reload: payment-service-db
 spec:
@@ -29,12 +29,12 @@ spec:
       labels:
         app.kubernetes.io/name: payment-service
         app.kubernetes.io/instance: payment-service
-        app.kubernetes.io/version: "0.1.0"
+        app.kubernetes.io/version: "v0.0.0"
         app.kubernetes.io/part-of: uber-lite
         app.kubernetes.io/managed-by: Helm
-        helm.sh/chart: microservice-0.14.0
+        helm.sh/chart: microservice-0.14.1
       annotations:
-        checksum/config: 5faef94c6377c19e3a795b3f6defda29a9784f1e7d3342419ca2ff36d6c1ba5a
+        checksum/config: 74963e031f19474038f725fbc13d898234aa79dc2f22ae9f05a8478e1d1da486
         # /tmp is scratch space: Cluster Autoscaler may drain the node anyway (22.1 §4). Karpenter doesn't ask.
         cluster-autoscaler.kubernetes.io/safe-to-evict-local-volumes: tmp
     spec:
@@ -65,7 +65,7 @@ spec:
           effect: NoSchedule
       containers:
         - name: app
-          image: <registry>/uber-lite/payment-service@sha256:0000000000000000000000000000000000000000000000000000000000000000
+          image: <registry>/uber-lite/payment-service:v0.0.0@sha256:0000000000000000000000000000000000000000000000000000000000000000
           imagePullPolicy: IfNotPresent
           ports:
             - name: http

@@ -7,10 +7,10 @@ metadata:
   labels:
     app.kubernetes.io/name: notification-service
     app.kubernetes.io/instance: notification-service
-    app.kubernetes.io/version: "0.1.0"
+    app.kubernetes.io/version: "v0.0.0"
     app.kubernetes.io/part-of: uber-lite
     app.kubernetes.io/managed-by: Helm
-    helm.sh/chart: microservice-0.14.0
+    helm.sh/chart: microservice-0.14.1
 spec:
   # replicas: 2 # FIELD PUT IN IF FOR HPA/KEDA
   revisionHistoryLimit: 5
@@ -28,12 +28,12 @@ spec:
       labels:
         app.kubernetes.io/name: notification-service
         app.kubernetes.io/instance: notification-service
-        app.kubernetes.io/version: "0.1.0"
+        app.kubernetes.io/version: "v0.0.0"
         app.kubernetes.io/part-of: uber-lite
         app.kubernetes.io/managed-by: Helm
-        helm.sh/chart: microservice-0.14.0
+        helm.sh/chart: microservice-0.14.1
       annotations:
-        checksum/config: 4dd837c54fc77822bfb3e0af93e558c71dc90d1e0f192efaa51efa0af6a92c6a
+        checksum/config: 90a1feb7ef51870c6a162f48a46250e8041499497450cfa11b4153fabcdca347
         # /tmp is scratch space: Cluster Autoscaler may drain the node anyway (22.1 §4). Karpenter doesn't ask.
         cluster-autoscaler.kubernetes.io/safe-to-evict-local-volumes: tmp
     spec:
@@ -64,7 +64,7 @@ spec:
           effect: NoSchedule
       containers:
         - name: app
-          image: <registry>/uber-lite/notification-service@sha256:0000000000000000000000000000000000000000000000000000000000000000
+          image: <registry>/uber-lite/notification-service:v0.0.0@sha256:0000000000000000000000000000000000000000000000000000000000000000
           imagePullPolicy: IfNotPresent
           ports:
             - name: http

@@ -1,8 +1,9 @@
-# QA: prod without the edge (no routes, 18.6). image.digest: tools/release/promote.sh qa writes it
+# QA: prod without the edge (no routes, 18.6). image.tag and image.digest: written by tools/release/promote.sh prod qa
 route:
   enabled: false
 extraObjects: []                  # no Kong on QA, so no KongPlugin CRD either
 image:
+  tag: ""   # empty until the first deploy by CI
   digest: sha256:acb498a23dd6207dcfcca0c2bb45912505c2c3bd60d01c6c3948bc0231576a5e
 keda:
   minReplicaCount: 1

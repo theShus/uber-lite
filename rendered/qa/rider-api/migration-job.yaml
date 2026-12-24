@@ -7,10 +7,10 @@ metadata:
   labels:
     app.kubernetes.io/name: rider-api
     app.kubernetes.io/instance: rider-api
-    app.kubernetes.io/version: "0.1.0"
+    app.kubernetes.io/version: "v0.0.0"
     app.kubernetes.io/part-of: uber-lite
     app.kubernetes.io/managed-by: Helm
-    helm.sh/chart: microservice-0.14.0
+    helm.sh/chart: microservice-0.14.1
     app.kubernetes.io/component: migration
   annotations:
     # Argo CD: during the sync, after the ExternalSecret (-2) and before the Deployment (0). Not PreSync: that runs
@@ -42,7 +42,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: migrate
-          image: <registry>/uber-lite/rider-api@sha256:0000000000000000000000000000000000000000000000000000000000000000
+          image: <registry>/uber-lite/rider-api:v0.0.0@sha256:0000000000000000000000000000000000000000000000000000000000000000
           imagePullPolicy: IfNotPresent
           command:
             - python

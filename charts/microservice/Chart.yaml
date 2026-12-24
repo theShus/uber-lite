@@ -6,6 +6,6 @@ description: One chart for every uber-lite service. A service brings only values
 
 type: application
 
-version: 0.14.0
+version: 0.14.1
 
 appVersion: "0.1.0"

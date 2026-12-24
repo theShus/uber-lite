@@ -7,10 +7,10 @@ metadata:
   labels:
     app.kubernetes.io/name: pricing-service
     app.kubernetes.io/instance: pricing-service
-    app.kubernetes.io/version: "0.1.0"
+    app.kubernetes.io/version: "v0.0.0"
     app.kubernetes.io/part-of: uber-lite
     app.kubernetes.io/managed-by: Helm
-    helm.sh/chart: microservice-0.14.0
+    helm.sh/chart: microservice-0.14.1
 spec:
   revisionHistoryLimit: 5
   strategy:
@@ -27,12 +27,12 @@ spec:
       labels:
         app.kubernetes.io/name: pricing-service
         app.kubernetes.io/instance: pricing-service
-        app.kubernetes.io/version: "0.1.0"
+        app.kubernetes.io/version: "v0.0.0"
         app.kubernetes.io/part-of: uber-lite
         app.kubernetes.io/managed-by: Helm
-        helm.sh/chart: microservice-0.14.0
+        helm.sh/chart: microservice-0.14.1
       annotations:
-        checksum/config: 5e13d923c15964e42f519b541502f07bd0e4fabb4470f6250d97be78c25363ca
+        checksum/config: 2737e532154ac8f9a89d5c2d4b917a2a35f5be3d5f3aa5b00c449ef00f7ac3fb
         # /tmp is scratch space: Cluster Autoscaler may drain the node anyway (22.1 §4). Karpenter doesn't ask.
         cluster-autoscaler.kubernetes.io/safe-to-evict-local-volumes: tmp
     spec:
@@ -63,7 +63,7 @@ spec:
           effect: NoSchedule
       containers:
         - name: app
-          image: <registry>/uber-lite/pricing-service@sha256:0000000000000000000000000000000000000000000000000000000000000000
+          image: <registry>/uber-lite/pricing-service:v0.0.0@sha256:0000000000000000000000000000000000000000000000000000000000000000
           imagePullPolicy: IfNotPresent
           ports:
             - name: http

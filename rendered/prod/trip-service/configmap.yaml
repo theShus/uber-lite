@@ -7,10 +7,10 @@ metadata:
   labels:
     app.kubernetes.io/name: trip-service
     app.kubernetes.io/instance: trip-service
-    app.kubernetes.io/version: "0.1.0"
+    app.kubernetes.io/version: "v0.0.0"
     app.kubernetes.io/part-of: uber-lite
     app.kubernetes.io/managed-by: Helm
-    helm.sh/chart: microservice-0.14.0
+    helm.sh/chart: microservice-0.14.1
 data:
   KAFKA_BOOTSTRAP: "kafka-kafka-bootstrap.data:9092"
   LOG_LEVEL: "INFO"

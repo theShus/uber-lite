@@ -1,6 +1,7 @@
 # prod: nothing differs from values.yaml. image.repository = cluster image prefix + service name (18.4)
 # image.digest is pinned here: a deploy is a PR (18.5)
 image:
+  tag: ""   # empty until the first deploy by CI
   digest: sha256:bb55348e74e080077997de048ee8d1cb9333bfd8c4bdcb448c133241d56aa7ca
 
 # LAB 22.4 Part E (revert in Part G): 21.5's slow consumer (100 ms per record, ~10 records/s each),

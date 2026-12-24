@@ -8,10 +8,10 @@ metadata:
   labels:
     app.kubernetes.io/name: rider-api
     app.kubernetes.io/instance: rider-api
-    app.kubernetes.io/version: "0.1.0"
+    app.kubernetes.io/version: "v0.0.0"
     app.kubernetes.io/part-of: uber-lite
     app.kubernetes.io/managed-by: Helm
-    helm.sh/chart: microservice-0.14.0
+    helm.sh/chart: microservice-0.14.1
   annotations:
     konghq.com/protocols: https                    # platform policy: HTTPRoute je samo HTTPS
     konghq.com/https-redirect-status-code: "301"

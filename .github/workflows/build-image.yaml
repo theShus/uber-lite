@@ -10,6 +10,10 @@ on:
       push:
         type: boolean
         default: false  # PR ne prosleđuje push, pa je false
+      version:
+        description: the readable tag, e.g. v1.0.124 (only with push)
+        type: string
+        default: ""
     outputs:
       digest:
         description: digest push-ovanog image indexa (prazno kad nema push-a)
@@ -63,11 +67,13 @@ jobs:
 
       - if: inputs.push
         id: meta
-        name: tags (sha-<commit>) and OCI labels
+        name: tags (v1.0.<run> and sha-<commit>) and OCI labels
         uses: docker/metadata-action@v6.2.0
         with:
           images: ${{ vars.ECR_REGISTRY }}/uber-lite/${{ inputs.service }}
-          tags: type=sha
+          tags: |
+            type=raw,value=${{ inputs.version }},enable=${{ inputs.version != '' }}
+            type=sha
           labels: |
             org.opencontainers.image.title=${{ inputs.service }}
 
@@ -105,3 +111,16 @@ jobs:
             echo "- tag: \`$VERSION\`"
             echo "- digest: \`$DIGEST\` (amd64 + arm64, SBOM, provenance, signed)"
           } >> "$GITHUB_STEP_SUMMARY"
+          # for main.yaml's deploy job. A file, not a job output: all copies of a matrix job write the same outputs,
+          # and the last one to finish would overwrite the others.
+          jq -n --arg service "$SERVICE" --arg tag "$VERSION" --arg digest "$DIGEST" \
+            '{service: $service, tag: $tag, digest: $digest}' > "image-$SERVICE.json"
+
+      - if: inputs.push
+        name: hand the version over to the deploy job
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: image-${{ inputs.service }}
+          path: image-${{ inputs.service }}.json
+          if-no-files-found: error
+          retention-days: 7

@@ -20,6 +20,11 @@ repos:
     hooks:
       - id: yamllint
         args: [-c, .yamllint]
+  - repo: https://github.com/shellcheck-py/shellcheck-py
+    rev: v0.11.0.1
+    hooks:
+      - id: shellcheck
+        args: [-x]                   # follow `source tools/lib.sh`
   - repo: local
     hooks:
       - id: terraform-fmt            # rewrites the .tf files in place, like you'd run it by hand

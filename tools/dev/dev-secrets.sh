@@ -2,6 +2,8 @@
 # dev-secrets.sh <context>: database passwords for dev and the lab prod (never committed).
 # Topic 17 replaces this with External Secrets.
 set -euo pipefail
+# shellcheck source=tools/lib.sh
+source "$(git rev-parse --show-toplevel)/tools/lib.sh"; need kubectl openssl
 CTX=${1:?usage: dev-secrets.sh <dev|qa|prod>}
 k() { kubectl --context "$CTX" "$@"; }
 declare -A app=([rides]=rider-api [trips]=trip-service [payments]=payment-service)

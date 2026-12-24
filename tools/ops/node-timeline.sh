@@ -4,6 +4,8 @@
 # Every time is in seconds after the first selected pod was created. Works with Karpenter (NodeClaims)
 # and without it (22.6: only the nodes created since then).
 set -euo pipefail
+# shellcheck source=tools/lib.sh
+source "$(git rev-parse --show-toplevel)/tools/lib.sh"; need kubectl jq
 CTX=${1:?usage: node-timeline.sh <context> <namespace> <pod label selector>}
 NS=${2:?usage: node-timeline.sh <context> <namespace> <pod label selector>}
 SEL=${3:?usage: node-timeline.sh <context> <namespace> <pod label selector>}

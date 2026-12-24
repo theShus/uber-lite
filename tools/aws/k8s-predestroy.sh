@@ -1,11 +1,14 @@
 #!/usr/bin/env bash
 # k8s-predestroy.sh: delete everything inside a cluster that owns AWS resources,
 # and wait until it's really gone. Run it before `terraform destroy` of the eks layer.
-# Usage: tools/aws/k8s-predestroy.sh <cluster name> <kube context>
+# Usage: tools/aws/k8s-predestroy.sh <cluster name> <kube context> [minutes to wait for each step, default 10]
 # Exit:  0 = safe to destroy, 1 = something is still there (read the output)
 set -uo pipefail          # no -e: some kubectl calls fail on purpose (a CRD that isn't installed yet)
-CLUSTER=${1:?usage: k8s-predestroy.sh <cluster> <context>}
-CTX=${2:?usage: k8s-predestroy.sh <cluster> <context>}
+# shellcheck source=tools/lib.sh
+source "$(git rev-parse --show-toplevel)/tools/lib.sh"; need aws kubectl jq
+CLUSTER=${1:?usage: k8s-predestroy.sh <cluster> <context> [minutes]}
+CTX=${2:?usage: k8s-predestroy.sh <cluster> <context> [minutes]}
+WAIT_MIN=${3:-10}
 REGION=${AWS_REGION:-eu-central-1}                  # $AWS_REGION if set, else eu-central-1
 KEEP='^(default|kube-system|kube-public|kube-node-lease|karpenter|external-dns)$'   # namespaces never deleted
 k() { kubectl --context "$CTX" "$@"; }              # kubectl, always against this cluster's context
@@ -17,17 +20,17 @@ if ! aws eks describe-cluster --name "$CLUSTER" --region "$REGION" >/dev/null 2>
 fi
 aws eks update-kubeconfig --name "$CLUSTER" --region "$REGION" --alias "$CTX" >/dev/null   # make sure the context exists
 
-# wait_for <what> <function that prints a count>: poll every 10 s, give up after 10 minutes
+# wait_for <what> <function that prints a count>: poll every 10 s, give up after $WAIT_MIN minutes
 wait_for() {
   local what=$1 n="?"
   shift                                             # the rest is the counting function to call
-  for _ in $(seq 60); do                            # 60 rounds x 10 s = 10 minutes
+  for _ in $(seq $((WAIT_MIN * 6))); do             # 6 rounds of 10 s = 1 minute
     n=$("$@")
     if [ "$n" = "0" ]; then echo "   ✓ $what: none left"; return 0; fi
     echo "   … $what: $n left"
     sleep 10
   done
-  echo "   ✗ $what: still $n after 10 minutes"
+  echo "   ✗ $what: still $n after $WAIT_MIN minutes"
   return 1
 }
 

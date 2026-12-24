@@ -6,6 +6,8 @@
 #   4. the Alertmanager config: amtool check-config, then every route in tests/alert-routes.txt
 # This replaces the operator's admission webhook, which 19.2 turned off.
 set -euo pipefail
+# shellcheck source=tools/lib.sh
+source "$(git rev-parse --show-toplevel)/tools/lib.sh"; need helm yq promtool amtool
 root=$(git rev-parse --show-toplevel); cd "$root"
 out=$(mktemp -d); trap 'rm -rf "$out"' EXIT
 mon=gitops/platform/monitoring

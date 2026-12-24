@@ -5,6 +5,8 @@
 # Same values files and the same per-cluster parameters Argo CD uses. rendered/ is committed: it's the readable
 # example to discuss. CI renders again and fails if rendered/ doesn't match. Default: everything.
 set -euo pipefail
+# shellcheck source=tools/lib.sh
+source "$(git rev-parse --show-toplevel)/tools/lib.sh"; need helm
 cd "$(git rev-parse --show-toplevel)"
 what=${1:-all}
 env_arg=${2:-all}

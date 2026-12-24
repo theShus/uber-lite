@@ -2,6 +2,8 @@
 # tls-restore.sh <env>: put the saved certificate Secret back BEFORE the Gateway is applied,
 # so cert-manager finds a valid certificate and doesn't order a new one (16.4 §2).
 set -euo pipefail
+# shellcheck source=tools/lib.sh
+source "$(git rev-parse --show-toplevel)/tools/lib.sh"; need aws kubectl
 ENV=${1:?usage: tls-restore.sh <qa|prod>}
 cd "$(git rev-parse --show-toplevel)"
 BUCKET=$(grep bucket infra/terraform/backend.hcl | cut -d'"' -f2)

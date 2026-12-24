@@ -4,6 +4,8 @@
 # The gate between environments (18.6): smoke.sh qa before promoting to prod, smoke.sh prod after.
 # The gate keeps the 2m default; a longer run (smoke.sh prod 0.05 5m) fills dashboards whose panels use rate()[5m].
 set -euo pipefail
+# shellcheck source=tools/lib.sh
+source "$(git rev-parse --show-toplevel)/tools/lib.sh"; need aws kubectl terraform jq
 ENV=${1:?usage: smoke.sh <env> [max error rate, default 0.05] [duration, e.g. 90s or 5m, default 2m]}
 MAX=${2:-0.05}
 DURATION=${3:-2m}

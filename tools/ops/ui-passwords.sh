@@ -10,6 +10,8 @@
 #            Grafana creates its database. The database lives in an emptyDir, so a new pod = the new password,
 #            and the sidecars, which call Grafana's API with the same Secret, pick it up in the same restart.
 set -euo pipefail
+# shellcheck source=tools/lib.sh
+source "$(git rev-parse --show-toplevel)/tools/lib.sh"; need kubectl
 ENV=${1:?usage: ui-passwords.sh <env> [--set]}
 MODE=${2:-}
 k() { kubectl --context "$ENV" "$@"; }

@@ -3,6 +3,8 @@
 # Usage: tools/aws/tf-apply-safe.sh <layer dir> [extra plan arguments...]
 # A build from zero only creates. A delete during "make up" is a surprise, and a human reads it first.
 set -euo pipefail
+# shellcheck source=tools/lib.sh
+source "$(git rev-parse --show-toplevel)/tools/lib.sh"; need terraform jq
 dir=${1:?usage: tf-apply-safe.sh <layer dir> [plan args...]}
 shift                                              # drop $1, so "$@" is only the extra plan arguments
 

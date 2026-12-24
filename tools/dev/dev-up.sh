@@ -3,6 +3,8 @@
 #   kind cluster → metrics-server → images → Argo CD → root-dev → TLS + DB secrets → wait until all green
 # Every step is safe to run twice. --reset deletes the kind cluster first: everything inside it is lost.
 set -euo pipefail
+# shellcheck source=tools/lib.sh
+source "$(git rev-parse --show-toplevel)/tools/lib.sh"; need docker kind kubectl helm
 cd "$(git rev-parse --show-toplevel)"
 CTX=dev
 METRICS_SERVER_VERSION=v0.9.0   # check https://github.com/kubernetes-sigs/metrics-server/releases

@@ -10,6 +10,8 @@
 #   ENV=dev tools/ops/sim.sh internal 2
 #   make sim-api MIN=10    make sim-internal    make sim-stop
 set -euo pipefail
+# shellcheck source=tools/lib.sh
+source "$(git rev-parse --show-toplevel)/tools/lib.sh"; need kubectl
 cd "$(git rev-parse --show-toplevel)"
 
 ENV=${ENV:-prod}

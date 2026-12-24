@@ -2,7 +2,9 @@
 # whats-running.sh: list AWS resources that bill while idle.
 # Usage:  tools/aws/whats-running.sh [region ...]    (default: eu-central-1 eu-north-1 us-east-1)
 # Exit:   0 = nothing found, 1 = something is running (or a check failed)
-set -uo pipefail
+set -uo pipefail   # no -e: a failed check is reported, and the other checks still run
+# shellcheck source=tools/lib.sh
+source "$(git rev-parse --show-toplevel)/tools/lib.sh"; need aws
 
 if [ $# -gt 0 ]; then regions=("$@"); else regions=(eu-central-1 eu-north-1 us-east-1); fi
 found=0

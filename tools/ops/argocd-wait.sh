@@ -2,7 +2,9 @@
 # argocd-wait.sh <context> [timeout minutes]: wait until every Argo CD Application is Synced and
 # Healthy, and none has a sync still running or a last sync that failed (a failed hook leaves
 # its Application Synced and Healthy). Prints what isn't ready every 20 seconds.
-set -uo pipefail
+set -uo pipefail   # no -e: a kubectl call that fails once (API restarting) is retried in the next round
+# shellcheck source=tools/lib.sh
+source "$(git rev-parse --show-toplevel)/tools/lib.sh"; need kubectl jq
 CTX=${1:?usage: argocd-wait.sh <context> [timeout minutes, default 30]}
 TIMEOUT_MIN=${2:-30}
 k() { kubectl --context "$CTX" -n argocd "$@"; }

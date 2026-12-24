@@ -2,6 +2,8 @@
 # validate-chart.sh [ENV]: unit-test the chart, then lint, render and validate every service.
 # No ENV: dev, qa and prod one after another (what CI runs). With ENV: only that environment.
 set -euo pipefail
+# shellcheck source=tools/lib.sh
+source "$(git rev-parse --show-toplevel)/tools/lib.sh"; need helm kubeconform kube-linter
 cd "$(git rev-parse --show-toplevel)"
 if [ $# -gt 0 ]; then envs=("$1"); else envs=(dev qa prod); fi
 out=$(mktemp -d)

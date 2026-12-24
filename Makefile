@@ -198,7 +198,7 @@ render: ## write rendered/ (SVC=rider-api ENV=prod for one)
 
 # ---- hub and dev (phase 2, S04) -----------------------------------------------
 lint-sh: ## shellcheck every script in tools/
-	shellcheck tools/*.sh tools/*/*.sh
+	shellcheck -x tools/*.sh tools/*/*.sh
 
 doctor: ## is this machine ready? tools, backend.hcl, who you are in AWS
 	@bash tools/doctor.sh

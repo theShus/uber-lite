@@ -58,6 +58,9 @@ jobs:
           bash <(curl -fsSL https://raw.githubusercontent.com/rhysd/actionlint/v1.7.12/scripts/download-actionlint.bash) 1.7.12
           ./actionlint -color
 
+      - name: shellcheck   # already installed on GitHub's runners
+        run: make lint-sh
+
       - name: hadolint
         run: |
           for f in apps/*/Dockerfile; do

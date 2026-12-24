@@ -4,6 +4,8 @@
 # Valid 365 days. A Secret that is still valid for 7 more days is kept; an expiring one, or --force, is replaced.
 # Needs: kubectl, openssl.
 set -euo pipefail
+# shellcheck source=tools/lib.sh
+source "$(git rev-parse --show-toplevel)/tools/lib.sh"; need kubectl openssl
 ENV=${1:?usage: selfsigned-tls.sh <dev|qa|prod> [--force]}
 FORCE=${2:-}
 case "$ENV" in

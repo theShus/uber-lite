@@ -4,6 +4,8 @@
 #   prod  exactly the digests QA runs now: the bytes QA tested, nothing rebuilt (13.4)
 # Default: all services. Needs yq, gh (logged in) and, for qa, AWS credentials. Merging the PR is the deploy (18.6).
 set -euo pipefail
+# shellcheck source=tools/lib.sh
+source "$(git rev-parse --show-toplevel)/tools/lib.sh"; need yq gh
 ENV=${1:?usage: promote.sh <qa|prod> [service ...]}
 shift
 cd "$(git rev-parse --show-toplevel)"

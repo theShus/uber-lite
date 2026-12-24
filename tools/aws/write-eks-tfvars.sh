@@ -3,6 +3,8 @@
 # Your home IP can change between sessions, and an old one locks kubectl out (15.6 §3).
 # Usage: tools/aws/write-eks-tfvars.sh infra/terraform/eks/terraform.tfvars
 set -euo pipefail                                  # stop on any error, unset variable, or failed pipe stage
+# shellcheck source=tools/lib.sh
+source "$(git rev-parse --show-toplevel)/tools/lib.sh"; need aws curl
 out=${1:?usage: write-eks-tfvars.sh <path to terraform.tfvars>}   # first argument, or stop with this message
 backend="$(dirname "$out")/../backend.hcl"         # infra/terraform/backend.hcl, next to the layer folders
 

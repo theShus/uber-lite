@@ -132,7 +132,12 @@ locals {
         }
       }
       destination = { server = "https://kubernetes.default.svc", namespace = "argocd" }
-      syncPolicy  = { automated = { prune = true, selfHeal = true } }
+      syncPolicy = {
+        automated = { prune = true, selfHeal = true }
+        # An app that is Degraded for a moment (Kong while its certificate is issued) fails root's whole sync.
+        # Argo CD's default is 5 retries, and then the later waves never start.
+        retry = { limit = 20, backoff = { duration = "10s", factor = 2, maxDuration = "1m" } }
+      }
     }
   }
 }

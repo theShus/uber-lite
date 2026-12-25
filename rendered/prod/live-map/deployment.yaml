@@ -7,10 +7,10 @@ metadata:
   labels:
     app.kubernetes.io/name: live-map
     app.kubernetes.io/instance: live-map
-    app.kubernetes.io/version: "0.1.0"
+    app.kubernetes.io/version: "v0.0.0"
     app.kubernetes.io/part-of: uber-lite
     app.kubernetes.io/managed-by: Helm
-    helm.sh/chart: microservice-0.14.0
+    helm.sh/chart: microservice-0.14.1
 spec:
   # replicas: 1 # FIELD PUT IN IF FOR HPA/KEDA
   replicas: 1 # <-- this is off if we have HPA or KEDA enabled
@@ -29,12 +29,12 @@ spec:
       labels:
         app.kubernetes.io/name: live-map
         app.kubernetes.io/instance: live-map
-        app.kubernetes.io/version: "0.1.0"
+        app.kubernetes.io/version: "v0.0.0"
         app.kubernetes.io/part-of: uber-lite
         app.kubernetes.io/managed-by: Helm
-        helm.sh/chart: microservice-0.14.0
+        helm.sh/chart: microservice-0.14.1
       annotations:
-        checksum/config: d2246c124c8533ec8dc2d79f257d85acaf87951819b7e5d0d150015b7a2cb0df
+        checksum/config: 41151f2d6becf55ef0bf7fa9aca30fe1bc42fc97dea85f8397e590564812f419
         # /tmp is scratch space: Cluster Autoscaler may drain the node anyway (22.1 §4). Karpenter doesn't ask.
         cluster-autoscaler.kubernetes.io/safe-to-evict-local-volumes: tmp
     spec:
@@ -65,7 +65,7 @@ spec:
           effect: NoSchedule
       containers:
         - name: app
-          image: <registry>/uber-lite/live-map@sha256:0000000000000000000000000000000000000000000000000000000000000000
+          image: <registry>/uber-lite/live-map:v0.0.0@sha256:0000000000000000000000000000000000000000000000000000000000000000
           imagePullPolicy: IfNotPresent
           ports:
             - name: http

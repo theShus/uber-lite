@@ -7,10 +7,10 @@ metadata:
   labels:
     app.kubernetes.io/name: simulator
     app.kubernetes.io/instance: simulator
-    app.kubernetes.io/version: "0.1.0"
+    app.kubernetes.io/version: "v0.0.0"
     app.kubernetes.io/part-of: uber-lite
     app.kubernetes.io/managed-by: Helm
-    helm.sh/chart: microservice-0.14.0
+    helm.sh/chart: microservice-0.14.1
 spec:
   # replicas: 1 # FIELD PUT IN IF FOR HPA/KEDA
   replicas: 1 # <-- this is off if we have HPA or KEDA enabled
@@ -29,12 +29,12 @@ spec:
       labels:
         app.kubernetes.io/name: simulator
         app.kubernetes.io/instance: simulator
-        app.kubernetes.io/version: "0.1.0"
+        app.kubernetes.io/version: "v0.0.0"
         app.kubernetes.io/part-of: uber-lite
         app.kubernetes.io/managed-by: Helm
-        helm.sh/chart: microservice-0.14.0
+        helm.sh/chart: microservice-0.14.1
       annotations:
-        checksum/config: 211c50893c38aaecd53f374bc0de8cf8b720d7a611ba80d28fb3d90c271e840e
+        checksum/config: 245347aff8cf6982674e8f683c4ca64f29ec957df7e8f1ef67d3c18df185fe3a
         # /tmp is scratch space: Cluster Autoscaler may drain the node anyway (22.1 §4). Karpenter doesn't ask.
         cluster-autoscaler.kubernetes.io/safe-to-evict-local-volumes: tmp
     spec:
@@ -65,7 +65,7 @@ spec:
           effect: NoSchedule
       containers:
         - name: app
-          image: <registry>/uber-lite/simulator@sha256:0000000000000000000000000000000000000000000000000000000000000000
+          image: <registry>/uber-lite/simulator:v0.0.0@sha256:0000000000000000000000000000000000000000000000000000000000000000
           imagePullPolicy: IfNotPresent
           command:
             - python

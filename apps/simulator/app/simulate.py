@@ -3,6 +3,8 @@
 python -m app.simulate --drivers 50 --riders 10 --duration 2m
 python -m app.simulate --drivers 300 --riders 30 --duration 5m --rush-hour
 
+A run with a fixed size and a fixed end. For load you can change while it runs, see control.py.
+
 Environment: RIDER_API (default http://rider-api), DRIVER_API (default http://driver-api),
 RIDER_API_KEY (optional: sent as the apikey header, for going through Kong's key-auth).
 """
@@ -91,13 +93,14 @@ async def timed_post(client: httpx.AsyncClient, url: str, payload: dict, stats: 
 
 
 async def drive(client, base: str, driver_id: str, interval: float, stop: asyncio.Event, stats: Stats, rng):
+    headers = {"X-Device-Id": driver_id}  # Kong's rate limit counts per phone, not per IP
     lat, lon = random_point(rng)
     heading = rng.uniform(0, 2 * math.pi)
     await asyncio.sleep(rng.uniform(0, interval))  # spread the drivers out
     while not stop.is_set():
         heading += rng.gauss(0, 0.4)  # wander
         lat, lon = move(lat, lon, heading, rng.uniform(8, 14) * interval)  # 8–14 m/s
-        await timed_post(client, f"{base}/drivers/{driver_id}/location", {"lat": lat, "lon": lon}, stats)
+        await timed_post(client, f"{base}/drivers/{driver_id}/location", {"lat": lat, "lon": lon}, stats, headers)
         await asyncio.sleep(interval * rng.uniform(0.8, 1.2))
 
 

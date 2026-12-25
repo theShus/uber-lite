@@ -42,6 +42,7 @@ jobs:
             payment-service: ['apps/payment-service/**']
             notification-service: ['apps/notification-service/**']
             simulator: ['apps/simulator/**']
+            live-map: ['apps/live-map/**']
             build: ['.github/workflows/build-image.yaml']   # how images are built changed: rebuild them all
             ci: ['.github/**', 'tools/ci/**']   # re-run the checks, build nothing (every script CI runs lives in tools/ci/)
             chart: ['charts/**', 'gitops/microservices/**', 'gitops/bootstrap/root/**', 'rendered/**', 'tools/release/render.sh']

@@ -24,3 +24,7 @@ networkPolicy:
     - {namespace: data, podLabels: {strimzi.io/cluster: kafka}, port: 9092}
 
 team: rides
+
+metrics:
+  serviceMonitor:
+    interval: 10s                      # live-map shows these numbers moving

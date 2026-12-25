@@ -19,6 +19,8 @@ locals {
     kubeview = "http://kubeview.kubeview.svc.cluster.local:8000"
     # Kafbat UI (read-only). No login of its own either: Access and the token check guard it.
     kafka-ui = "http://kafka-ui.kafka-ui.svc.cluster.local:8080"
+    # live-map, the moving picture of the cluster. Its slider makes load, so Access matters here too.
+    map = "http://live-map.uber-lite.svc.cluster.local:80"
   }
 }
 

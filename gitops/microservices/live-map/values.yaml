@@ -1,0 +1,17 @@
+# The cluster as a moving map, for showing how the system works. Reads Prometheus, has no permissions in the cluster.
+image:
+  repository: live-map
+
+env:
+  LOG_LEVEL: INFO
+  PROMETHEUS_URL: http://kube-prometheus-stack-prometheus.monitoring.svc:9090
+  SIMULATOR_URL: http://simulator      # the slider
+
+networkPolicy:
+  allowTo:
+    - {namespace: monitoring, podLabels: {app.kubernetes.io/name: prometheus}, port: 9090}
+    - {podName: simulator, port: 8080}
+
+replicas: 1                            # the last 10 minutes are in its memory: two pods would show two histories
+autoscaling:
+  enabled: false

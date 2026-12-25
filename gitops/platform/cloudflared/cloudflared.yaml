@@ -124,6 +124,15 @@ spec:
       ports:
         - {protocol: TCP, port: 8080}
 
+    # live-map, through the map.<domain> tunnel rule. Pod port 8080, after the Service's DNAT.
+    - to:
+        - namespaceSelector:
+            matchLabels: {kubernetes.io/metadata.name: uber-lite}
+          podSelector:
+            matchLabels: {app.kubernetes.io/name: live-map}
+      ports:
+        - {protocol: TCP, port: 8080}
+
     # Access token check (18.7): with origin_request.access, cloudflared verifies each request's
     # Cf-Access-Jwt-Assertion against Access's public keys, fetched from
     # https://<team>.cloudflareaccess.com/cdn-cgi/access/certs over the internet (through the NAT).

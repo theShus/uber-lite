@@ -15,7 +15,8 @@ The Python services in `apps/`, in one place: who talks to whom, every topic, ke
 | trip-service | REST + consumer | 8080 | `ride.matched` | `trip.completed`, `notification.requested` | Postgres `trips` |
 | payment-service | Kafka consumer | 8080 (health) | `trip.completed` | `payment.settled` | Postgres `payments` |
 | notification-service | Kafka consumer | 8080 (health) | `notification.requested` | | |
-| simulator | CLI / Job | none | | HTTP → rider-api, driver-api | |
+| simulator | CLI / Job, or a server (`app.control`) | 8080 (server only) | | HTTP → rider-api, driver-api | |
+| live-map | web page | 8080 | | | reads Prometheus, tells the simulator how many people there are |
 
 ```mermaid
 flowchart LR
@@ -45,7 +46,7 @@ flowchart LR
 | | |
 |---|---|
 | HTTP | port **8080**: `/healthz` (liveness, never checks dependencies), `/readyz` (dependencies + not shutting down; JSON with each check's result), `/metrics` |
-| Start command | `uvicorn app.main:app --host 0.0.0.0 --port 8080 --timeout-graceful-shutdown 20` for every service except the simulator (`python -m app.simulate …`). Consumers run inside that process. |
+| Start command | `uvicorn app.main:app --host 0.0.0.0 --port 8080 --timeout-graceful-shutdown 20` for every service except the simulator (`python -m app.simulate …`, or `python -m app.control` for the server). Consumers run inside that process. |
 | Migrations | `python -m app.migrate` in rider-api, trip-service, payment-service: versioned SQL, a `schema_migrations` table, a Postgres advisory lock |
 | Logs | JSON lines on stdout: `ts`, `level`, `service`, `msg`, plus fields (`ride_id`, `driver_id`…), and `trace_id` when tracing is on. One `"msg": "request"` line per HTTP request, except probes and `/metrics` |
 | Shutdown | SIGTERM → `/readyz` 503 → in-flight work finishes → consumers commit and leave their group → producers flush → exit within 20 s |
@@ -85,6 +86,8 @@ One server, a database and a user per service (database per service): `rides`, `
 | `VALKEY_URL` | location, matching, pricing | `redis://valkey:6379/0` |
 | `PRICING_ADDR` | rider-api | `pricing-service:50051`, or `dns:///pricing-service-headless…:50051` |
 | `RIDER_API`, `DRIVER_API`, `RIDER_API_KEY` | simulator | `http://rider-api`, `http://driver-api`, unset |
+| `MAX_USERS`, `MAX_MINUTES` | simulator (server) | `1000`, `15` |
+| `PROMETHEUS_URL`, `SIMULATOR_URL`, `EDGE` | live-map | `http://localhost:9090`, `http://simulator`, `false` |
 | `LOG_LEVEL` | all | `INFO` |
 | `OTEL_EXPORTER_OTLP_ENDPOINT` | all except the simulator | unset (tracing off) |
 | `SHUTDOWN_DELAY_SECONDS` | all servers | `0` |
@@ -100,6 +103,7 @@ One server, a database and a user per service (database per service): `rides`, `
 | `TRIP_DURATION_S`, `BUSY_TTL_SECONDS` | trip, matching | how long drivers are tied up → unmatched rides at rush hour |
 | `DB_POOL_MIN`, `DB_POOL_MAX` | rider, trip, payment | Postgres connections per pod: pods × pool against the server's `max_connections` (topic 17) |
 | `--rush-hour`, `--drivers`, `--riders` | simulator | load |
+| the slider on live-map (`PUT /load` on the simulator's server) | simulator | load, changed while it runs |
 | `service.headless` + `PRICING_ADDR=dns:///…` | chart + rider-api | gRPC balancing (16.3) |
 
 ## Left for you on purpose

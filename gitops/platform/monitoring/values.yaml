@@ -124,6 +124,9 @@ kubeStateMetrics:
   enabled: true
 
 kube-state-metrics:
+  prometheus:
+    monitor:
+      interval: 10s   # pod counts: live-map shows them moving. Everything else stays at 30 s
   resources:
     requests:
       cpu: 10m

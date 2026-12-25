@@ -1,0 +1,23 @@
+# The load generator as a server: live-map's slider tells it how many people there are. Starts with nobody.
+# The Jobs in gitops/jobs/simulator use the same image for tests with a fixed size and end.
+image:
+  repository: simulator
+
+command: ["python", "-m", "app.control"]   # the image's own ENTRYPOINT is app.simulate, the one-off run
+
+env:
+  LOG_LEVEL: INFO
+  MAX_USERS: "1000"                    # about 250 positions and 8 orders a second
+  MAX_MINUTES: "15"                    # after the last change everybody leaves, or the extra nodes would stay
+
+resources:
+  requests: {cpu: 200m, memory: 192Mi}
+  limits: {memory: 192Mi}
+
+networkPolicy:
+  allowFrom:
+    - {podName: live-map, port: http}  # nobody else may change the load
+
+replicas: 1                            # the number of people is in its memory: two pods would double the traffic
+autoscaling:
+  enabled: false

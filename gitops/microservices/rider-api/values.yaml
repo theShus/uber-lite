@@ -66,3 +66,7 @@ slos:
 
 vpa:
   enabled: true
+
+metrics:
+  serviceMonitor:
+    interval: 10s                      # live-map shows these numbers moving

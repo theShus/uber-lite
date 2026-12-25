@@ -1,0 +1,15 @@
+# prod: like real phones, out to the internet and back in through Cloudflare, the tunnel, the NLB and Kong
+image:
+  tag: ""   # empty until the first deploy by CI
+  digest: sha256:0000000000000000000000000000000000000000000000000000000000000000
+
+env:
+  RIDER_API: https://api.uberlite.xyz
+  DRIVER_API: https://api.uberlite.xyz
+
+secretEnv:
+  RIDER_API_KEY: {secretName: partner-app-key, key: key}   # made in the cluster (gitops/platform/kong/resources/prod)
+
+networkPolicy:
+  allowTo:
+    - {cidr: 0.0.0.0/0, port: 443}     # Cloudflare's addresses change, so any address, but only HTTPS

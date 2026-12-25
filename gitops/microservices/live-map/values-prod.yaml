@@ -1,0 +1,12 @@
+# prod: https://map.uberlite.xyz, through the tunnel and Cloudflare Access (infra/terraform/tunnel, local.uis)
+image:
+  tag: ""   # empty until the first deploy by CI
+  digest: sha256:0000000000000000000000000000000000000000000000000000000000000000
+
+env:
+  ENVIRONMENT: prod
+  EDGE: "true"
+
+networkPolicy:
+  allowFrom:
+    - {namespace: cloudflared, podName: cloudflared, port: http}   # straight from the tunnel, like the other UIs

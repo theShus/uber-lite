@@ -20,6 +20,11 @@ data "terraform_remote_state" "data" { # RDS master user for EACH active environ
   config   = { bucket = var.state_bucket, key = "data/${each.key}/terraform.tfstate", region = var.region }
 }
 
+data "terraform_remote_state" "dns" { # the public Route 53 zone's ID: cert-manager writes Let's Encrypt's TXT records there
+  backend = "s3"
+  config  = { bucket = var.state_bucket, key = "dns/terraform.tfstate", region = var.region }
+}
+
 data "terraform_remote_state" "monitoring" { # Loki/Tempo bucket names (prod only) - used to extract bucket names and set them in the operator values yaml
   backend = "s3"
   config  = { bucket = var.state_bucket, key = "monitoring/terraform.tfstate", region = var.region }
@@ -37,6 +42,13 @@ data "aws_eks_cluster" "spoke" {
 
 locals {
   image_prefix = "${data.terraform_remote_state.ci.outputs.registry}/uber-lite/"
+
+  # read by the microservices ApplicationSet: where the images are, and which repository and branch to deploy from
+  cluster_annotations = {
+    "uber-lite/image-prefix" = local.image_prefix
+    "uber-lite/repo-url"     = var.repo_url
+    "uber-lite/revision"     = var.revision
+  }
 
   # we load master secret arn from data output. WE NEED TRY() because make down destroys this layer and the data layer
   # at the same time (a RACE): once data is destroyed its state has no outputs, and reading a missing output is an error,
@@ -56,9 +68,9 @@ locals {
       # clusters is the values-prod.yaml for argo helm install (gitops\bootstrap\argocd\values-dev.yaml)
       # why is it in terraform and not yaml? because it holds my aws account id / registry that we dont want to hard code and put on git
       in-cluster = {
-        server      = "https://kubernetes.default.svc"                                                                                             # node-pool is for karpenter V
-        labels      = { "uber-lite/env" = "prod", "uber-lite/services" = "true", "uber-lite/tracing" = "true", "uber-lite/node-pool" = "workers" } # 19.8, 22.4
-        annotations = { "uber-lite/image-prefix" = local.image_prefix }
+        server      = "https://kubernetes.default.svc"                                                                                                  # node-pool is for karpenter V
+        labels      = { "uber-lite/env" = "prod", "uber-lite/microservices" = "true", "uber-lite/tracing" = "true", "uber-lite/node-pool" = "workers" } # 19.8, 22.4
+        annotations = local.cluster_annotations
         config      = { tlsClientConfig = { insecure = false } }
       }
     },
@@ -68,9 +80,9 @@ locals {
     # Pod Identity role (`ul-prod-argocd`), while `caData` verifies qa's API TLS certificate.
     {
       for s in local.spokes : "ul-${s}" => {
-        server      = data.aws_eks_cluster.spoke[s].endpoint                                                                                   # node-pool is for karpenter V
-        labels      = { "uber-lite/env" = s, "uber-lite/services" = "true", "uber-lite/tracing" = "false", "uber-lite/node-pool" = "workers" } # no Collector on QA
-        annotations = { "uber-lite/image-prefix" = local.image_prefix }
+        server      = data.aws_eks_cluster.spoke[s].endpoint                                                                                        # node-pool is for karpenter V
+        labels      = { "uber-lite/env" = s, "uber-lite/microservices" = "true", "uber-lite/tracing" = "false", "uber-lite/node-pool" = "workers" } # no Collector on QA
+        annotations = merge(local.cluster_annotations, { "uber-lite/app-suffix" = "-${s}" })                                                        # rider-api-qa: prod already has a rider-api in this Argo CD
         config = {
           awsAuthConfig   = { clusterName = "ul-${s}" }
           tlsClientConfig = { insecure = false, caData = data.aws_eks_cluster.spoke[s].certificate_authority[0].data }
@@ -83,35 +95,10 @@ locals {
   # why not yaml - because we want a one command cluster build, this way we can run the app as we run the terra argocd chart
   # else we would need to with a command / manually go to EKS and run the k apply -f root.yaml
   # + it has vpc id and other stuff in it that we want to hide
-  # OLD ROOT APP OF APPS FOR PROD, NEW MIXED LIST BELLOW
-  #  roots = {
-  #    root-prod = {
-  #      namespace = "argocd"
-  #      project   = "default"
-  #      source = {
-  #        repoURL        = var.repo_url
-  #        targetRevision = "main"
-  #        path           = "gitops/bootstrap/root"
-  #        helm = {
-  #          valuesObject = {
-  #            env = "prod"
-  #            cluster = {
-  #              name              = data.aws_eks_cluster.hub.name
-  #              region            = var.region
-  #              vpcId             = data.terraform_remote_state.network.outputs.vpc_id
-  #              dbMasterSecretArn = local.db_master_secret_arn
-  #            }
-  #          }
-  #        }
-  #      }
-  #      destination = { server = "https://kubernetes.default.svc", namespace = "argocd" }
-  #      syncPolicy  = { automated = { prune = true, selfHeal = true } }
-  #    }
-  #  }
 
   # ROOT APPLICATIONS (App of Apps per environment, both living inside prod's argocd namespace)
   roots = {
-    for env in local.envs : "root-${env}" => {
+    for env in local.envs : (env == "prod" ? "root" : "root-${env}") => {
       namespace = "argocd"
       project   = "default"
       # When we tear down qa (`make down ENV=qa`), Terraform removes `root-qa` from this map.
@@ -120,12 +107,13 @@ locals {
       finalizers = env == "prod" ? [] : ["resources-finalizer.argocd.argoproj.io"] # if we delete root app we delete all of their children, aka all else
       source = {
         repoURL        = var.repo_url
-        targetRevision = "main"
+        targetRevision = var.revision
         path           = "gitops/bootstrap/root"
         helm = {
           valuesObject = { # THIS OVERRIDES THE valyes.yaml (acts as valyes-prod.yaml). If we used an actuall file we would need valuesFiles: [] var
-            env = env
-            # Only prod ("home = true") renders AppProjects and the services ApplicationSet;
+            env      = env
+            revision = var.revision
+            # Only prod ("home = true") renders AppProjects and the microservices ApplicationSet;
             # qa ("home = false") only renders its 9 platform components (no ingress/edge).
             home = env == "prod"
             # Where this root's children should deploy their workloads (prod locally, qa remotely)
@@ -135,6 +123,7 @@ locals {
               region            = var.region
               vpcId             = data.terraform_remote_state.network.outputs.vpc_id
               dbMasterSecretArn = local.db_master_secret_arns[env]
+              publicZoneId      = data.terraform_remote_state.dns.outputs.zone_id # for the ClusterIssuers
               # S3 bucket for Loki (monitoring layer): the name holds the account ID, so it never goes into Git. prod only
               logsBucket   = env == "prod" ? data.terraform_remote_state.monitoring.outputs.buckets.loki : ""
               tracesBucket = env == "prod" ? data.terraform_remote_state.monitoring.outputs.buckets.tempo : ""
@@ -143,7 +132,12 @@ locals {
         }
       }
       destination = { server = "https://kubernetes.default.svc", namespace = "argocd" }
-      syncPolicy  = { automated = { prune = true, selfHeal = true } }
+      syncPolicy = {
+        automated = { prune = true, selfHeal = true }
+        # An app that is Degraded for a moment (Kong while its certificate is issued) fails root's whole sync.
+        # Argo CD's default is 5 retries, and then the later waves never start.
+        retry = { limit = 20, backoff = { duration = "10s", factor = 2, maxDuration = "1m" } }
+      }
     }
   }
 }

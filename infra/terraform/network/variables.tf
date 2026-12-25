@@ -18,12 +18,8 @@ variable "azs" {
   default = ["eu-central-1a", "eu-central-1b", "eu-central-1c"] # 3 zones for the HA
 }
 
-variable "nat_mode" {
-  description = "How private subnets reach the internet: instance (fck-nat), gateway (one NAT GW per AZ), or none"
+variable "internal_domain" {
+  description = "Name of the private zone: the same as the public zone, on purpose (split-horizon)"
   type        = string
-  default     = "instance" # fck-nat: labs; production uses one NAT gateway per AZ
-  validation {
-    condition     = contains(["instance", "gateway", "none"], var.nat_mode)
-    error_message = "nat_mode must be instance, gateway or none."
-  }
+  default     = "aws.uberlite.xyz"
 }

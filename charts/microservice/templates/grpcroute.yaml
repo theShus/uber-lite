@@ -15,8 +15,8 @@ metadata:
   {{- end }}
 spec:
   parentRefs:
-    - {{ include "microservice.parentRef" . | nindent 6 | trim }}
-  {{- with .Values.route.hostnames }}
+    {{- include "microservice.parentRefs" . | nindent 4 }}
+  {{- with concat .Values.route.hostnames.public .Values.route.hostnames.internal }}
   hostnames:
     {{- toYaml . | nindent 4 }}
   {{- end }}

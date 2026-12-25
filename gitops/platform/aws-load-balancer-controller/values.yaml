@@ -1,3 +1,4 @@
+# Turns a Service of type LoadBalancer into a real AWS load balancer. Ours is one internal NLB, in front of Kong.
 serviceAccount:
   name: aws-load-balancer-controller
 replicaCount: 2

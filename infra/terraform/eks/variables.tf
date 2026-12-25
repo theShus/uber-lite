@@ -1,3 +1,4 @@
+# VALUE: qa.tfvars or prod.tfvars (in Git), picked by make up ENV=...
 variable "env" {
   description = "qa or prod string, descibing which env we are using"
   type        = string
@@ -12,6 +13,7 @@ variable "region" {
   default = "eu-central-1"
 }
 
+# VALUE: eks/terraform.tfvars on the hub (gitignored), written by tools/aws/write-eks-tfvars.sh on every make up
 variable "state_bucket" { # we set this directly in the input se we dont keep the bucket in the code
   description = "name / ARN of the s3 bucket that hold network state, so we know from what bucket to pull the output data for priv subnets"
   type        = string
@@ -23,11 +25,13 @@ variable "kubernetes_version" {
   default     = "1.36"
 }
 
+# VALUE: the same file and script: today's home IP
 variable "public_access_cidrs" {
   description = "who may reach public api endpoints: my home IP as a /32"
   type        = list(string)
 }
 
+# VALUE: qa.tfvars / prod.tfvars win over these defaults (node_capacity_type and node_count too)
 variable "node_instance_types" {
   type    = list(string)
   default = ["t4g.medium"]
@@ -40,6 +44,7 @@ variable "node_capacity_type" {
 }
 
 # my user ARN will go here through tfvars so i can manage the cluster
+# VALUE: the same file and script: whoever is logged in to AWS
 variable "cluster_admins" {
   description = "name => IAM principal ARN; each gets cluster-admin through an access entry"
   type        = map(string)

@@ -1,0 +1,49 @@
+# prod: two HTTPS listeners on the same port. The route's hostnames decide which ones it attaches to.
+#   https          internal names (*.aws.uberlite.xyz), from the private DNS zone
+#   https-public   public names (*.uberlite.xyz), as Cloudflare's visitors type them
+# cloudflared connects by the internal name (SNI api.aws.uberlite.xyz) and sends the public name in the Host header.
+# So every TLS handshake uses the first listener's name, and the second one can list the same certificate.
+# The certificate is its own object, certificate.yaml. No cert-manager annotation here: cert-manager would then ask for
+# every listener's hostname, and *.uberlite.xyz can't be proven (that zone is at Cloudflare, not in Route 53).
+apiVersion: gateway.networking.k8s.io/v1
+kind: Gateway
+metadata:
+  name: uber-lite
+  namespace: kong
+  labels:
+    app.kubernetes.io/part-of: uber-lite
+spec:
+  gatewayClassName: kong
+  listeners:
+    - name: http                      # only for the redirect to HTTPS
+      port: 80
+      protocol: HTTP
+      hostname: "*.aws.uberlite.xyz"
+      allowedRoutes:
+        namespaces: {from: Same}      # same means only from Kong NS, because we will use annotation to set redirect to HTTPS
+    - name: https
+      port: 443
+      protocol: HTTPS
+      hostname: "*.aws.uberlite.xyz"
+      tls:
+        mode: Terminate
+        certificateRefs:
+          - {kind: Secret, name: aws-wildcard-tls}
+      allowedRoutes:
+        namespaces:
+          from: Selector              # only namespaces that carry this label may attach routes
+          selector:
+            matchLabels: {gateway-access: "true"}
+    - name: https-public
+      port: 443
+      protocol: HTTPS
+      hostname: "*.uberlite.xyz"
+      tls:
+        mode: Terminate
+        certificateRefs:
+          - {kind: Secret, name: aws-wildcard-tls}
+      allowedRoutes:
+        namespaces:
+          from: Selector              # only namespaces that carry this label may attach routes
+          selector:
+            matchLabels: {gateway-access: "true"}

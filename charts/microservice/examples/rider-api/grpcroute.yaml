@@ -19,7 +19,7 @@ spec:
       namespace: kong
       sectionName: https
   hostnames:
-    - pricing.aws.shus.world         # <- route.hostnames (pricing's values-prod)
+    - pricing.aws.uberlite.xyz         # <- route.hostnames (pricing's values-prod)
   rules:                             # no matches = every gRPC service and method on this host
     - backendRefs:
         - name: pricing-service      # the ClusterIP Service, its grpc port

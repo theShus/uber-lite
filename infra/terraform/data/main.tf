@@ -1,3 +1,6 @@
+# RDS Postgres for one environment: one server, one database and one login per service.
+# The logins are in secrets.tf, the users themselves are created by gitops/platform/rds-bootstrap.
+
 data "terraform_remote_state" "network" {
   backend = "s3"
   config  = { bucket = var.state_bucket, key = "network/terraform.tfstate", region = var.region }
@@ -7,7 +10,11 @@ locals {
   name = "ul-${var.env}"
   net  = data.terraform_remote_state.network.outputs
   # each service own its own db so services cant read each others dbs, all on one server, no need for each db to have its own server
-  databases = { rides = "rider-api", trips = "trip-service", payments = "payment-service" }
+  databases = {
+    rides    = "rider-api", # <-- key koristimo za imenovanje nasih secreta
+    trips    = "trip-service",
+    payments = "payment-service"
+  }
 }
 
 # The cluster's subnets: nodes, and pods (the VPC CNI gives them addresses from here)

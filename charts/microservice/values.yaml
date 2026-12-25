@@ -16,6 +16,17 @@ ports:
 env: {}                          # NAME: value → ConfigMap, uvek kao string
 secretEnv: {}                    # NAME: {secretName: x, key: y}; mapa da se okruženja spajaju
 
+# Secrets this service reads from AWS, one ExternalSecret each (needs External Secrets Operator: not on dev).
+externalSecrets: []
+# - name: rider-api-db             # the ExternalSecret and the Secret it makes; secretEnv points at it
+#   store: aws-secrets-apps        # a ClusterSecretStore (platform/external-secrets/resources)
+#   remoteKey: db/rides            # the store adds the prefix: uber-lite/<env>/db/rides
+#   template:                      # keys of the Secret; {{ .x }} is filled by the operator, not by Helm
+#     url: "postgresql://{{ .username }}:{{ .password }}@{{ .host }}:{{ .port }}/{{ .dbname }}?sslmode=require"
+
+# Any other object only this service uses (its KongPlugin, ...), as plain YAML.
+extraObjects: []
+
 resources:
   requests:
     cpu: 50m
@@ -119,8 +130,11 @@ route:
   gateway:
     name: uber-lite
     namespace: kong
-    sectionName: https
-  hostnames: []
+    sectionName: https               # listener for the internal names
+    publicSectionName: https-public  # listener for the public names (S17 adds it to the Gateway)
+  hostnames:
+    public: []                       # what Cloudflare sends: api.uberlite.xyz
+    internal: []                     # what private DNS knows: api.aws.uberlite.xyz
   pathPrefixes: ["/"]
   annotations: {}
 

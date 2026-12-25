@@ -1,0 +1,13 @@
+---
+# Source: microservice/templates/extraobjects.yaml
+apiVersion: configuration.konghq.com/v1
+config:
+  hide_credentials: true
+  key_names:
+  - apikey
+kind: KongPlugin
+metadata:
+  labels:
+    app.kubernetes.io/part-of: uber-lite
+  name: key-auth-riders
+plugin: key-auth

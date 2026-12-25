@@ -1,3 +1,4 @@
+{{- /* Runs the database migrations once per sync, before the new pods start. */ -}}
 {{- if .Values.migration.enabled }}
 apiVersion: batch/v1
 kind: Job
@@ -7,6 +8,12 @@ metadata:
     {{- include "microservice.labels" . | nindent 4 }}
     app.kubernetes.io/component: migration
   annotations:
+    # Argo CD: during the sync, after the ExternalSecret (-2) and before the Deployment (0). Not PreSync: that runs
+    # before everything, so on a fresh cluster the Job would wait for a Secret that this same sync creates later.
+    argocd.argoproj.io/hook: Sync
+    argocd.argoproj.io/sync-wave: "-1"
+    argocd.argoproj.io/hook-delete-policy: BeforeHookCreation
+    # Plain Helm, without Argo CD (which ignores these when its own are present)
     helm.sh/hook: pre-install,pre-upgrade
     helm.sh/hook-weight: "0"
     helm.sh/hook-delete-policy: before-hook-creation,hook-succeeded

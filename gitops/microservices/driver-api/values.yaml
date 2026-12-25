@@ -1,0 +1,72 @@
+# The drivers' REST API: takes location pings and sends them to Kafka (driver.locations).
+image:
+  repository: driver-api
+
+env:
+  LOG_LEVEL: INFO
+  KAFKA_BOOTSTRAP: kafka-kafka-bootstrap.data:9092
+
+networkPolicy:
+  allowFrom:
+    - {podName: simulator, port: http}
+    - {namespace: kong, port: http}
+  allowTo:
+    - {namespace: data, podLabels: {strimzi.io/cluster: kafka}, port: 9092}
+
+route:
+  enabled: true
+  pathPrefixes: ["/drivers"]
+  annotations:
+    konghq.com/plugins: rl-drivers # connecting the RL pluging to the route
+
+extraObjects:
+  # 30 requests a minute per client IP, counted in Valkey so both Kong replicas share the count. Above it: 429.
+  - apiVersion: configuration.konghq.com/v1
+    kind: KongPlugin
+    metadata:
+      name: rl-drivers
+      labels: {app.kubernetes.io/part-of: uber-lite}
+    plugin: rate-limiting
+    config:
+      minute: 30
+      limit_by: ip
+      policy: redis
+      redis:
+        host: valkey.data.svc.cluster.local
+        port: 6379
+        database: 1
+      fault_tolerant: true         # Valkey down: requests still pass
+
+team: drivers
+
+# driver-api on requests per second and CPU, through KEDA: it asks Prometheus itself, no prometheus-adapter in between.
+# The highest proposal of the two wins, as in any HPA.
+autoscaling:
+  enabled: false                       # KEDA creates and owns the HPA (keda-hpa-driver-api)
+keda:
+  enabled: true
+  minReplicaCount: 2
+  maxReplicaCount: 5
+  behavior:
+    scaleDown:
+      stabilizationWindowSeconds: 120  # the edge sheds pods faster than the 5-minute default
+  triggers:
+    - type: prometheus
+      metadata:
+        serverAddress: http://kube-prometheus-stack-prometheus.monitoring.svc:9090
+        query: sum(rate(http_requests_total{namespace="uber-lite", job="driver-api"}[2m]))   # the whole service, not per pod
+        threshold: "50"                # one pod per 50 requests per second (low on purpose, so the simulator crosses it)
+    - type: cpu
+      metricType: Utilization
+      metadata: {value: "70"}          # percent of the CPU request
+
+# Drivers are users too: if their location pings don't get through, matching can't see them,
+# and nothing on the rider side would notice. 202 = accepted; 503 = the Kafka producer's local buffer is full.
+# 99, not 99.5: a lost ping is replaced by the next one 2 s later, a lost ride request is not.
+slos:
+  - name: location-accepted
+    objective: 99
+    description: A driver's location ping is accepted
+    sli:
+      errors: {metric: http_requests_total, matchers: 'method="POST", route="/drivers/{driver_id}/location", status=~"5.."'}
+      total: {metric: http_requests_total, matchers: 'method="POST", route="/drivers/{driver_id}/location"'}

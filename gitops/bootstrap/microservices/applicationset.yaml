@@ -1,0 +1,95 @@
+# ApplicationSet is like a Deployment for Application-s. (but its actually a controller for combining)
+# You give a template and input variables and it will combine them into a Application object
+
+# Generators - they get and input vars from some location, based on location you use a diff generator
+# in this example we use:
+# clusters generator: to say to what clusters we want to install Applications to
+# and
+# git generator: to get the "apps" folders, which are the main value.yaml-s for our template
+# IMPORTANT - git gen doesnt literally load in value data, just gives repo link, so we use {{ .path.basename }} to load them
+
+# tempalte.spec is where we say what "template" we will use for the Application-s
+# in this example we are using the charts/microservice repo from the main branch on uber-lite git
+
+# and we are restricting it to uber-lite NS with AppProject in spec.project (from gitops/bootstrap/root/templates/1-projects.yaml)
+
+apiVersion: argoproj.io/v1alpha1
+kind: ApplicationSet
+metadata:
+  name: microservices
+  namespace: argocd
+spec:
+  goTemplate: true
+  goTemplateOptions: ["missingkey=error"]     # a typo in a template field fails loudly
+  syncPolicy:
+    preserveResourcesOnDeletion: true         # no resources finalizer: a vanished Application orphans its objects
+  generators:
+    - matrix:
+        generators:
+          - clusters:
+              selector:
+                matchLabels:
+                  uber-lite/microservices: "true"
+          - git:
+              # from the cluster's annotations: dev follows the dev branch, EKS follows main (or make up REVISION=...)
+              repoURL: '{{ index .metadata.annotations "uber-lite/repo-url" }}'
+              revision: '{{ index .metadata.annotations "uber-lite/revision" }}'
+              # A service runs in an environment only if it has that environment's values file
+              # this is used in case we want to make a new app pod, we can add only values-dev and it wont be made in qa or prod
+              files:
+                - path: 'gitops/microservices/*/values-{{ index .metadata.labels "uber-lite/env" }}.yaml'
+
+  template:
+    metadata:
+      # rider-api on the cluster Argo CD runs on; rider-api-qa on QA, whose cluster Secret carries the suffix "-qa"
+      name: '{{ .path.basename }}{{ index .metadata.annotations "uber-lite/app-suffix" | default "" }}'
+      annotations:
+        # only re-render apps when the chart or the service's folder changes, not with every push
+        argocd.argoproj.io/manifest-generate-paths: '.;/gitops/microservices/{{ .path.basename }}'
+      labels:
+        uber-lite/env: '{{ index .metadata.labels "uber-lite/env" }}'
+        uber-lite/layer: microservices
+    spec:
+      project: microservices
+      source:
+        repoURL: '{{ index .metadata.annotations "uber-lite/repo-url" }}'
+        targetRevision: '{{ index .metadata.annotations "uber-lite/revision" }}'
+        path: charts/microservice
+        helm:
+          releaseName: '{{ .path.basename }}'
+          valueFiles:                            # relative to the chart's folder, inside this repository
+            - '../../gitops/microservices/{{ .path.basename }}/values.yaml'
+            - '../../gitops/microservices/{{ .path.basename }}/values-{{ index .metadata.labels "uber-lite/env" }}.yaml'
+          parameters:
+            - name: image.repository             # dev: "rider-api" (a local image); qa/prod: <registry>/uber-lite/rider-api
+              # <--- gotten from terraform input which is gotten from ci terra
+              value: '{{ index .metadata.annotations "uber-lite/image-prefix" }}{{ .path.basename }}'
+            # per cluster (19.8): "true" only where a Collector runs (prod). A cluster without the label
+            # (dev, QA) gets "false": `index` returns "" for a missing label, and the chart schema wants a boolean.
+            - name: tracing.enabled
+              value: '{{ index .metadata.labels "uber-lite/tracing" | default "false" }}'
+            # per cluster: the Karpenter pool the services run on, "workers" on prod and QA. dev has no label: "" # <--- KARPENTER
+            # HERE WE ARE SETTING LABEL FROM THE TERRAFORM ARGO CD CLUSTER METADATA (terraform/argocd/main.tf, line 60):
+            # we set "uber-lite/node-pool" = "workers"
+            - name: nodePool
+              value: '{{ index .metadata.labels "uber-lite/node-pool" | default "" }}'
+      destination:
+        server: '{{ .server }}'
+        namespace: uber-lite
+      ignoreDifferences:
+        - group: apps
+          kind: Deployment
+          jsonPointers: [/spec/replicas]         # an HPA or KEDA owns the replica count (topic 21)
+      syncPolicy:
+        automated:
+          prune: true
+          selfHeal: true
+        syncOptions:
+          - RespectIgnoreDifferences=true
+          - SkipDryRunOnMissingResource=true     # ScaledObjects whose CRD KEDA brings in platform wave 1, this would otherwise fail on a fresh cluster.
+        retry:
+          limit: 10        # QA's services start before QA's platform is ready ~20 min of attempts, not ~5
+          backoff:
+            duration: 10s
+            factor: 2
+            maxDuration: 3m

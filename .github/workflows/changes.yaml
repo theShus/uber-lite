@@ -42,20 +42,25 @@ jobs:
             payment-service: ['apps/payment-service/**']
             notification-service: ['apps/notification-service/**']
             simulator: ['apps/simulator/**']
-            ci: ['.github/**', 'tools/**']
-            chart: ['charts/**', 'gitops/apps/**']
+            build: ['.github/workflows/build-image.yaml']   # how images are built changed: rebuild them all
+            ci: ['.github/**', 'tools/ci/**']   # re-run the checks, build nothing (every script CI runs lives in tools/ci/)
+            chart: ['charts/**', 'gitops/microservices/**', 'gitops/bootstrap/root/**', 'rendered/**', 'tools/release/render.sh']
             terraform: ['infra/terraform/**']
-            rules: ['gitops/platform/monitoring/**', 'gitops/platform/operators/kube-prometheus-stack/**', 'charts/microservice/**', 'gitops/apps/**']
+            rules: ['gitops/platform/monitoring/**', 'charts/microservice/**', 'gitops/microservices/**']
 
       - id: services
         env:
-          CHANGED: ${{ steps.filter.outputs.changes }}
-          CI_CHANGED: ${{ steps.filter.outputs.ci }}
+          CHANGED: ${{ steps.filter.outputs.changes }}         # JSON list of the filter names that matched
+          BUILD_CHANGED: ${{ steps.filter.outputs.build }}
         run: |
-          if [ "$CI_CHANGED" = "true" ]; then
+          if [ "$BUILD_CHANGED" = "true" ]; then
+            # the build itself changed: rebuild every service
             list=$(for d in apps/*/; do basename "$d"; done | jq -R . | jq -sc .)
           else
-            list=$(echo "$CHANGED" | jq -c '[.[] | select(. != "ci" and . != "chart" and . != "terraform" and . != "rules")]')
+            # a matched filter is a service only if it's a folder in apps/
+            list=$(jq -r '.[]' <<<"$CHANGED" | while read -r name; do
+              if [ -d "apps/$name" ]; then echo "$name"; fi
+            done | jq -R . | jq -sc .)
           fi
           echo "services: $list"
           echo "list=$list" >> "$GITHUB_OUTPUT"

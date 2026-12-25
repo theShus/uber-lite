@@ -1,0 +1,65 @@
+---
+# Source: microservice/templates/networkpolicy.yaml
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: location-service
+  labels:
+    app.kubernetes.io/name: location-service
+    app.kubernetes.io/instance: location-service
+    app.kubernetes.io/version: "v0.0.0"
+    app.kubernetes.io/part-of: uber-lite
+    app.kubernetes.io/managed-by: Helm
+    helm.sh/chart: microservice-0.14.1
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: location-service
+      app.kubernetes.io/instance: location-service
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:                          # Prometheus, scraping for the ServiceMonitor (19.2)
+        -
+          namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: monitoring
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: prometheus
+      ports:
+        - port: http                 # the pod's named container port (8080), after the Service's DNAT
+          protocol: TCP
+  egress:
+    - to:                                       # the OpenTelemetry Collector, receiving spans (19.8)
+        -
+          namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: monitoring
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: opentelemetry-collector
+      ports:
+        - port: 4318
+          protocol: TCP
+    - to:
+        -
+          namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: data
+          podSelector:
+            matchLabels:
+              strimzi.io/cluster: kafka
+      ports:
+        - port: 9092
+          protocol: TCP
+    - to:
+        -
+          namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: data
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: valkey
+      ports:
+        - port: 6379
+          protocol: TCP

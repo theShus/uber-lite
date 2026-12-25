@@ -1,3 +1,4 @@
+{{- /* Node drains may take down only this many pods at once, so the service stays up. */ -}}
 {{- if .Values.pdb.enabled }}
 apiVersion: policy/v1
 kind: PodDisruptionBudget

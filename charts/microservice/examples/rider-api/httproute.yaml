@@ -1,6 +1,6 @@
 # templates/httproute.yaml for rider-api (prod). Documentation only, see README.md.
 # <- route.enabled: true (kind HTTPRoute is the default). Attaches to Kong's Gateway `uber-lite` (namespace kong)
-# and sends https://api.aws.shus.world/rides... to the rider-api Service.
+# and sends https://api.aws.uberlite.xyz/rides... to the rider-api Service.
 apiVersion: gateway.networking.k8s.io/v1
 kind: HTTPRoute
 metadata:
@@ -22,7 +22,7 @@ spec:
       namespace: kong
       sectionName: https            # the Gateway's HTTPS listener
   hostnames:
-    - api.aws.shus.world            # <- route.hostnames (values-prod)
+    - api.aws.uberlite.xyz            # <- route.hostnames (values-prod)
   rules:
     - matches:                      # one match per entry in route.pathPrefixes
         - path:

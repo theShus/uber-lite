@@ -1,0 +1,8 @@
+# QA: prod without the edge (no routes, 18.6). image.tag and image.digest: written by tools/release/promote.sh prod qa
+# prod: nothing differs from values.yaml. image.repository = cluster image prefix + service name (18.4)
+# image.digest is pinned here: a deploy is a PR (18.5)
+image:
+  tag: ""   # empty until the first deploy by CI
+  digest: sha256:1991992db99a80a0267083edd72f1b282d40326a63a4702d80535be7422e4821
+route:
+  enabled: false

@@ -1,0 +1,17 @@
+---
+# Source: microservice/templates/configmap.yaml
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: rider-api
+  labels:
+    app.kubernetes.io/name: rider-api
+    app.kubernetes.io/instance: rider-api
+    app.kubernetes.io/version: "dev"
+    app.kubernetes.io/part-of: uber-lite
+    app.kubernetes.io/managed-by: Helm
+    helm.sh/chart: microservice-0.14.1
+data:
+  KAFKA_BOOTSTRAP: "kafka-kafka-bootstrap.data:9092"
+  LOG_LEVEL: "INFO"
+  PRICING_ADDR: "dns:///pricing-service-headless.uber-lite.svc.cluster.local:50051"

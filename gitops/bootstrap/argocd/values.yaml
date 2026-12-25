@@ -17,7 +17,7 @@ configs:
     #
     # Two rules here:
     # 1. Still syncing = Progressing: Argo CD ignores hooks (like PostSync Jobs) when calculating
-    #    an app's health. Without this, db-prod turns Healthy as soon as its ExternalSecrets are
+    #    an app's health. Without this, rds-bootstrap turns Healthy as soon as its ExternalSecrets are
     #    ready, starting wave 5 (microservices) while the db-bootstrap Job is still creating DB roles.
     # 2. Forward real child health: Once the sync finishes, pass the child's actual health status
     #    to the parent so the next sync-wave only starts when the current wave is truly Healthy.
@@ -42,7 +42,7 @@ controller:
     enabled: true   # the Service argocd-application-controller-metrics on 8082; used for the ServiceMonitor, so prometheus monitors can access metrics
   # The controller caches every resource of every app, and server-side apply of big CRDs (Kong's) spikes on top.
   # 768Mi OOM-looped on 2026-12-02 once Loki, Alloy, Tempo, the Collector and Kafka UI joined: each restart
-  # resumed kong-prod's sync, reapplied the CRDs and died again. Watch container_memory_working_set_bytes.
+  # resumed kong's sync, reapplied the CRDs and died again. Watch container_memory_working_set_bytes.
   resources:
     requests: {cpu: 100m, memory: 512Mi}
     limits: {memory: 1536Mi}

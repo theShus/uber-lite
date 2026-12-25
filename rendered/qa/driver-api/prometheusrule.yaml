@@ -1,0 +1,75 @@
+---
+# Source: microservice/templates/prometheusrule.yaml
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: driver-api-slos
+  labels:
+    app.kubernetes.io/name: driver-api
+    app.kubernetes.io/instance: driver-api
+    app.kubernetes.io/version: "v0.0.0"
+    app.kubernetes.io/part-of: uber-lite
+    app.kubernetes.io/managed-by: Helm
+    helm.sh/chart: microservice-0.14.1
+spec:
+  groups:
+    - name: driver-api-location-accepted
+      rules:
+        - record: slo:sli_error:ratio_rate5m
+          expr: |-
+            (sum by (namespace, job, team) (rate(http_requests_total{job="driver-api", method="POST", route="/drivers/{driver_id}/location", status=~"5.."}[5m]))
+              or sum by (namespace, job, team) (rate(http_requests_total{job="driver-api", method="POST", route="/drivers/{driver_id}/location"}[5m])) * 0)
+            / sum by (namespace, job, team) (rate(http_requests_total{job="driver-api", method="POST", route="/drivers/{driver_id}/location"}[5m]))
+          labels:
+            slo: location-accepted
+        - record: slo:sli_error:ratio_rate30m
+          expr: |-
+            (sum by (namespace, job, team) (rate(http_requests_total{job="driver-api", method="POST", route="/drivers/{driver_id}/location", status=~"5.."}[30m]))
+              or sum by (namespace, job, team) (rate(http_requests_total{job="driver-api", method="POST", route="/drivers/{driver_id}/location"}[30m])) * 0)
+            / sum by (namespace, job, team) (rate(http_requests_total{job="driver-api", method="POST", route="/drivers/{driver_id}/location"}[30m]))
+          labels:
+            slo: location-accepted
+        - record: slo:sli_error:ratio_rate1h
+          expr: |-
+            (sum by (namespace, job, team) (rate(http_requests_total{job="driver-api", method="POST", route="/drivers/{driver_id}/location", status=~"5.."}[1h]))
+              or sum by (namespace, job, team) (rate(http_requests_total{job="driver-api", method="POST", route="/drivers/{driver_id}/location"}[1h])) * 0)
+            / sum by (namespace, job, team) (rate(http_requests_total{job="driver-api", method="POST", route="/drivers/{driver_id}/location"}[1h]))
+          labels:
+            slo: location-accepted
+        - record: slo:sli_error:ratio_rate6h
+          expr: |-
+            (sum by (namespace, job, team) (rate(http_requests_total{job="driver-api", method="POST", route="/drivers/{driver_id}/location", status=~"5.."}[6h]))
+              or sum by (namespace, job, team) (rate(http_requests_total{job="driver-api", method="POST", route="/drivers/{driver_id}/location"}[6h])) * 0)
+            / sum by (namespace, job, team) (rate(http_requests_total{job="driver-api", method="POST", route="/drivers/{driver_id}/location"}[6h]))
+          labels:
+            slo: location-accepted
+        - alert: ErrorBudgetBurn # naslov u teams app
+          expr: |-
+            slo:sli_error:ratio_rate1h{job="driver-api", slo="location-accepted"} > (14.4 * (1 - 99 / 100))
+            and
+            slo:sli_error:ratio_rate5m{job="driver-api", slo="location-accepted"} > (14.4 * (1 - 99 / 100))
+          for: 2m
+          labels:
+            severity: critical
+            team: drivers
+            slo: location-accepted
+            long: 1h
+            short: 5m
+          annotations:
+            summary: "driver-api is burning its location-accepted error budget 14.4x too fast"
+            description: "A driver's location ping is accepted. Bad events over the last 1h: {{ $value | humanizePercentage }}; the objective is 99%. At this rate the 30-day budget lasts about 2 days."
+        - alert: ErrorBudgetBurn # naslov u teams app
+          expr: |-
+            slo:sli_error:ratio_rate6h{job="driver-api", slo="location-accepted"} > (6 * (1 - 99 / 100))
+            and
+            slo:sli_error:ratio_rate30m{job="driver-api", slo="location-accepted"} > (6 * (1 - 99 / 100))
+          for: 15m
+          labels:
+            severity: critical
+            team: drivers
+            slo: location-accepted
+            long: 6h
+            short: 30m
+          annotations:
+            summary: "driver-api is burning its location-accepted error budget 6x too fast"
+            description: "A driver's location ping is accepted. Bad events over the last 6h: {{ $value | humanizePercentage }}; the objective is 99%. At this rate the 30-day budget lasts about 5 days."

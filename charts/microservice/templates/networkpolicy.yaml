@@ -1,3 +1,4 @@
+{{- /* Who may call this service and whom it may call. The namespace denies everything else (default-deny). */ -}}
 {{- if .Values.networkPolicy.enabled }}
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy

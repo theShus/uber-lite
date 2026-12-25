@@ -1,0 +1,35 @@
+# Reads trip.completed, charges the rider through a fake payment provider, sends payment.settled.
+image:
+  repository: payment-service
+env:
+  LOG_LEVEL: INFO
+  PSP_FAILURE_RATE: "0.02"
+  PSP_LATENCY_MS: "150"
+  KAFKA_BOOTSTRAP: kafka-kafka-bootstrap.data:9092
+
+secretEnv:
+  DATABASE_URL: {secretName: payment-service-db, key: url}
+
+# This service's database login, from AWS Secrets Manager. dev has no External Secrets: tools/dev/dev-secrets.sh makes it there.
+externalSecrets:
+  - name: payment-service-db
+    store: aws-secrets-apps
+    remoteKey: db/payments
+    template:
+      url: "postgresql://{{ .username }}:{{ .password }}@{{ .host }}:{{ .port }}/{{ .dbname }}?sslmode=require"
+
+migration:
+  enabled: true
+networkPolicy:
+  allowTo:
+    - {namespace: data, podLabels: {strimzi.io/cluster: kafka}, port: 9092}
+
+team: payments
+
+slos:
+  - name: payments-success
+    objective: 99
+    description: A completed trip is charged
+    sli:
+      errors: {metric: payments_total, matchers: 'result="failed"'}
+      total: {metric: payments_total, matchers: 'result=~"charged|failed"'}

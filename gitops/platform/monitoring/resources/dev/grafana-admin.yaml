@@ -1,0 +1,13 @@
+# dev only: Grafana's login in plain text, on purpose. dev is the kind cluster on the hub, reached only by port-forward,
+# and it has no ESO. Never do this on prod: there it comes from Parameter Store (../prod/grafana-admin-secret.yaml).
+apiVersion: v1
+kind: Secret
+metadata:
+  name: grafana-admin
+  namespace: monitoring
+  labels: {app.kubernetes.io/part-of: uber-lite}
+  annotations: {argocd.argoproj.io/sync-wave: "-1"}   # before the chart: Grafana can't start without it
+type: Opaque
+stringData:
+  admin-user: admin
+  admin-password: dev-admin

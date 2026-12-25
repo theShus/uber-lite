@@ -1,0 +1,9 @@
+{{- /*
+  Any other object the service owns (a KongPlugin, ...), written in its values as plain YAML.
+  Goes through tpl, so it can use {{ .Release.Name }}. An ExternalSecret belongs in externalSecrets, not here:
+  tpl would eat its {{ .username }}.
+*/ -}}
+{{- range .Values.extraObjects }}
+---
+{{ tpl (toYaml .) $ }}
+{{- end }}

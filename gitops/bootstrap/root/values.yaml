@@ -17,23 +17,25 @@ cluster: # gotten from terraform in prod, pulls data from values-prod.yaml (  in
   region: eu-central-1
   vpcId: ""
   dbMasterSecretArn: ""
+  publicZoneId: ""
   logsBucket: ""
   tracesBucket: ""
 
 components:
+  # ---------- wave 0 · the ground: storage, namespaces, CRDs ----------
+
   # Default gp3 StorageClass (ebs.csi.aws.com) for encrypted EBS volumes on AWS (no CRDs)
   storage:
     wave: 0
     envs: [qa, prod]
     namespace: kube-system
-    path: gitops/platform/storage
 
   # Namespaces (kong, uber-lite, data, cloudflared) with Pod Security labels and default-deny policies
   namespaces:
     wave: 0
     envs: [dev, qa, prod]
     namespace: default
-    path: "gitops/platform/namespaces/{{ .Values.env }}"
+    path: "{{ .Values.env }}"
 
   # Official Gateway API CRDs: GatewayClass, Gateway, HTTPRoute, GRPCRoute, ReferenceGrant
   gateway-api-crds:
@@ -52,38 +54,34 @@ components:
     envs: [dev, qa, prod]
     chart: {repo: https://prometheus-community.github.io/helm-charts, name: prometheus-operator-crds, version: 32.0.1}
 
-  # Deploys Prometheus Operator, Prometheus TSDB, Alertmanager, Grafana, kube-state-metrics, and node-exporter (with chart CRDs disabled)
-  kube-prometheus-stack:
-    namespace: monitoring
-    wave: 1
-    envs: [dev, prod]
-    clusterLabel: dev
-    chart: {repo: https://prometheus-community.github.io/helm-charts, name: kube-prometheus-stack, version: 92.9.0}
-    values:
-      - gitops/platform/operators/kube-prometheus-stack/values.yaml   # the template adds $values/
+  # ---------- wave 1 · operators: they bring the CRDs that later waves use ----------
 
-  # Applies environment-specific monitoring manifests (Argo CD ServiceMonitor, custom rules/dashboards, and prod Grafana admin ExternalSecret)
-  monitoring:
-    namespace: monitoring
-    wave: 1
-    envs: [dev, prod]
-    path: gitops/platform/monitoring/{{ .Values.env }}
-
-  # TLS certificate controller (Let's Encrypt) + CRDs: Certificate, CertificateRequest, Issuer, ClusterIssuer, Order, Challenge
+  # Chart: TLS certificate controller (Let's Encrypt) + CRDs: Certificate, CertificateRequest, Issuer, ClusterIssuer, Order, Challenge
+  # Resources: ClusterIssuer resources for Let's Encrypt (staging and prod) via Route53 DNS-01 challenges
   cert-manager:
     wave: 1
     envs: [prod]
     namespace: cert-manager
     chart: {repo: https://charts.jetstack.io, name: cert-manager, version: v1.21.2}
-    values: [gitops/platform/operators/cert-manager/values.yaml]
+    values: [values.yaml]
+    resources: resources                       # the ClusterIssuers, sync wave 1: after the chart, they need its CRDs and webhook
+    kustomizePatches:
+      - target: {group: cert-manager.io, version: v1, kind: ClusterIssuer} # no name: both issuers, staging and prod
+        # ID of the public Route 53 zone: terraform dns layer (output zone_id) -> argocd/main.tf -> cluster.publicZoneId -> here
+        patch: |-
+          - op: replace
+            path: /spec/acme/solvers/0/dns01/route53/hostedZoneID
+            value: "{{ .Values.cluster.publicZoneId }}"
 
-  # ESO (external secret operator) for syncing AWS secrets + CRDs: ExternalSecret, SecretStore, ClusterSecretStore, Password (generator)
+  # Chart: ESO (external secret operator) for syncing AWS secrets + CRDs: ExternalSecret, SecretStore, ClusterSecretStore, Password (generator)
+  # Resources: ClusterSecretStore resources connecting ESO to AWS Secrets Manager and Parameter Store
   external-secrets:
     wave: 1
     envs: [qa, prod]
     namespace: external-secrets
     chart: {repo: https://charts.external-secrets.io, name: external-secrets, version: 2.15.0}
-    values: [gitops/platform/operators/external-secrets/values.yaml]
+    values: [values.yaml]
+    resources: "resources/{{ .Values.env }}"   # the ClusterSecretStores (sync wave 1), Argo CD's password (2)
 
   # Stakater Reloader controller (no CRDs) — triggers rolling restarts when a Secret or ConfigMap changes
   reloader:
@@ -91,7 +89,7 @@ components:
     envs: [qa, prod]
     namespace: reloader
     chart: {repo: https://stakater.github.io/stakater-charts, name: reloader, version: 2.2.21}
-    values: [gitops/platform/operators/reloader/values.yaml]
+    values: [values.yaml]
 
   # Strimzi Kafka operator + CRDs: Kafka, KafkaNodePool, KafkaTopic, KafkaUser, KafkaConnect
   strimzi:
@@ -99,7 +97,7 @@ components:
     envs: [dev, qa, prod]
     namespace: strimzi
     chart: {repo: https://strimzi.io/charts/, name: strimzi-kafka-operator, version: 1.3.0}
-    values: [gitops/platform/operators/strimzi/values.yaml]
+    values: [values.yaml]
 
   # CloudNativePG operator + CRDs: Cluster, Backup, ScheduledBackup, Pooler (local Postgres on dev; qa/prod use RDS)
   cnpg:
@@ -107,31 +105,7 @@ components:
     envs: [dev]
     namespace: cnpg-system
     chart: {repo: https://cloudnative-pg.github.io/charts, name: cloudnative-pg, version: 0.29.1}
-    values: [gitops/platform/operators/cnpg/values.yaml]
-
-  # AWS LBC for NLB/ALB + CRDs: TargetGroupBinding, IngressClassParams (genCA webhook cert requires ignoreDifferences)
-  aws-load-balancer-controller:
-    wave: 2
-    envs: [prod]
-    namespace: kube-system
-    chart: {repo: https://aws.github.io/eks-charts, name: aws-load-balancer-controller, version: 3.6.3}
-    values: [gitops/platform/aws-load-balancer-controller/values.yaml]
-    parameters:
-      clusterName: "{{ .Values.cluster.name }}"
-      region: "{{ .Values.cluster.region }}"
-      vpcId: "{{ .Values.cluster.vpcId }}"
-    ignoreDifferences:
-      # - kind: Secret
-      #   name: aws-load-balancer-tls
-      #   jsonPointers: [/data]
-      - group: admissionregistration.k8s.io
-        kind: MutatingWebhookConfiguration
-        name: aws-load-balancer-webhook
-        jqPathExpressions: [".webhooks[]?.clientConfig.caBundle"]
-      - group: admissionregistration.k8s.io
-        kind: ValidatingWebhookConfiguration
-        name: aws-load-balancer-webhook
-        jqPathExpressions: [".webhooks[]?.clientConfig.caBundle"]
+    values: [values.yaml]
 
   # KEDA + CRDs: ScaledObject, ScaledJob, TriggerAuthentication (consumers scale on Kafka lag, 21.4)
   keda:
@@ -139,7 +113,7 @@ components:
     envs: [dev, qa, prod]                      # qa too: the consumers scale the same way everywhere
     namespace: keda
     chart: {repo: https://kedacore.github.io/charts, name: keda, version: 2.21.0}
-    values: [gitops/platform/operators/keda/values.yaml]
+    values: [values.yaml]
     # The operator generates its own certificates and writes their CA into both objects at run time:
     # the chart leaves the field out, and Argo CD mustn't count it as drift.
     ignoreDifferences:
@@ -158,29 +132,23 @@ components:
     envs: [dev, prod]                          # prod too: harmless (recommender only), but a session is too short for real numbers
     namespace: vpa
     chart: {repo: https://kubernetes.github.io/autoscaler, name: vertical-pod-autoscaler, version: 0.18.0}
-    values: [gitops/platform/vpa/values.yaml]
+    values: [values.yaml]
 
-
-  # Karpenter: adds and removes the services' nodes. We install insta controller chart here
+  # Chart: Karpenter, adds and removes the services' nodes. We install insta controller chart here
+  # Resources: Karpenter's NodePool and EC2NodeClass, we create the karpenter node configs here
   karpenter:
     wave: 1                                    # before anything needs its nodes: the services run only there
     envs: [qa, prod]
     namespace: kube-system                     # where its Pod Identity association points; predestroy never deletes it
     # An OCI registry. No scheme: Argo CD treats a Helm repoURL without one as OCI
     chart: {repo: public.ecr.aws/karpenter, name: karpenter, version: 1.15.4}
-    values: [gitops/platform/operators/karpenter/values.yaml]
+    values: [values.yaml]
     parameters:
       settings.clusterName: "{{ .Values.cluster.name }}"
       settings.interruptionQueue: "{{ .Values.cluster.name }}-karpenter"   # the eks layer's queue_name
       controller.env[0].name: AWS_REGION       # without it Karpenter asks IMDS, which pods can't reach (hop limit 1)
       controller.env[0].value: "{{ .Values.cluster.region }}"
-
-  # Karpenter's NodePool and EC2NodeClass, we create the karpenter node configs here
-  karpenter-nodes:
-    wave: 2                                    # the NodePool and EC2NodeClass CRDs arrive with Karpenter's chart
-    envs: [qa, prod]
-    namespace: default                         # cluster-scoped objects only
-    path: gitops/platform/karpenter-nodes
+    resources: resources                       # sync wave 1: the NodePool and EC2NodeClass CRDs arrive with Karpenter's chart
     kustomizePatches:
       - target: {group: karpenter.k8s.aws, version: v1, kind: EC2NodeClass, name: default}
         patch: |- # we are adjuting the role names so both QA and Prod can run the same files
@@ -194,12 +162,42 @@ components:
             path: /spec/tags/env
             value: "{{ .Values.env }}"
 
-  # ClusterSecretStore resources connecting ESO to AWS Secrets Manager and Parameter Store
-  secret-stores:
+  # ---------- wave 2 · what builds on the operators: monitoring, Loki, Tempo, load balancer controller, Kong ----------
+
+  # Chart: deploys Prometheus Operator, Prometheus TSDB, Alertmanager, Grafana, kube-state-metrics, and node-exporter (with chart CRDs disabled)
+  # Resources: applies environment-specific monitoring manifests (Argo CD ServiceMonitor, custom rules/dashboards, and prod Grafana admin ExternalSecret)
+  monitoring:
+    wave: 2                                    # after External Secrets (1): on prod Grafana's login is an ExternalSecret
+    envs: [dev, prod]
+    namespace: monitoring
+    releaseName: kube-prometheus-stack         # Service names come from it: Grafana's tunnel rule and KEDA's trigger use them
+    chart: {repo: https://prometheus-community.github.io/helm-charts, name: kube-prometheus-stack, version: 92.9.0}
+    values: [values.yaml]
+    resources: "resources/{{ .Values.env }}"   # rules, dashboards, datasources; Grafana's login in sync wave -1
+
+  # AWS LBC for NLB/ALB + CRDs: TargetGroupBinding, IngressClassParams (genCA webhook cert requires ignoreDifferences)
+  aws-load-balancer-controller:
     wave: 2
-    envs: [qa, prod]
-    namespace: external-secrets
-    path: "gitops/platform/secrets/stores/{{ .Values.env }}"
+    envs: [prod]
+    namespace: kube-system
+    chart: {repo: https://aws.github.io/eks-charts, name: aws-load-balancer-controller, version: 3.6.3}
+    values: [values.yaml]
+    parameters:
+      clusterName: "{{ .Values.cluster.name }}"
+      region: "{{ .Values.cluster.region }}"
+      vpcId: "{{ .Values.cluster.vpcId }}"
+    ignoreDifferences:
+      # - kind: Secret
+      #   name: aws-load-balancer-tls
+      #   jsonPointers: [/data]
+      - group: admissionregistration.k8s.io
+        kind: MutatingWebhookConfiguration
+        name: aws-load-balancer-webhook
+        jqPathExpressions: [".webhooks[]?.clientConfig.caBundle"]
+      - group: admissionregistration.k8s.io
+        kind: ValidatingWebhookConfiguration
+        name: aws-load-balancer-webhook
+        jqPathExpressions: [".webhooks[]?.clientConfig.caBundle"]
 
   # Loki (monolithic): log storage, chunks + TSDB index in S3 through Pod Identity (role ul-prod-loki)
   loki:
@@ -207,7 +205,7 @@ components:
     wave: 2
     envs: [prod]
     chart: {repo: https://grafana-community.github.io/helm-charts, name: loki, version: 21.6.4}
-    values: [gitops/platform/operators/loki/values.yaml]
+    values: [values.yaml]
     parameters:
       loki.storage.bucketNames.chunks: "{{ .Values.cluster.logsBucket }}"
       loki.storage.bucketNames.ruler: "{{ .Values.cluster.logsBucket }}"
@@ -219,25 +217,41 @@ components:
     namespace: monitoring
     chart: {repo: https://grafana-community.github.io/helm-charts, name: tempo, version: 3.2.0}
     values:
-      - gitops/platform/operators/tracing/tempo/values.yaml
+      - values.yaml
     parameters:
       tempo.storage.trace.s3.bucket: "{{ .Values.cluster.tracesBucket }}"
 
-  # Serves custom.metrics.k8s.io from Prometheus: HPAs on requests per second
-  prometheus-adapter:
-    namespace: monitoring
-    wave: 2                                    # after the stack: it queries its Prometheus
-    envs: [dev, prod]                          # not qa: QA's Prometheus is an agent, with nothing to query
-    chart: {repo: https://prometheus-community.github.io/helm-charts, name: prometheus-adapter, version: 5.3.0}
-    values: [gitops/platform/monitoring/prometheus-adapter/values.yaml]
+  # Chart: Kong Gateway proxy and controller + CRDs: KongPlugin, KongConsumer, KongClusterPlugin, TCPIngress, UDPIngress
+  # Resources: setting up GatewayClass, Gateway, shared KongPlugins (request-id), KongConsumer, and partner-key (prod)
+  # A plugin only one service uses (key-auth, rate-limit) and the HTTPRoutes are in that service's folder.
+  kong:
+    wave: 2
+    envs: [dev, prod]
+    namespace: kong
+    chart: {repo: https://charts.konghq.com, name: ingress, version: 0.24.0}
+    values:
+      - values.yaml
+      - "values-{{ .Values.env }}.yaml"
+    resources: "resources/{{ .Values.env }}"   # Gateway, GatewayClass, shared plugins, the partner consumer: sync wave 1
+    ignoreDifferences:
+      - kind: Secret
+        name: kong-controller-validation-webhook-ca-keypair
+        jsonPointers: [/data]
+      - kind: Secret
+        name: kong-controller-validation-webhook-keypair
+        jsonPointers: [/data]
+      - group: admissionregistration.k8s.io
+        kind: ValidatingWebhookConfiguration
+        name: kong-controller-kong-validations
+        jqPathExpressions: [".webhooks[]?.clientConfig.caBundle"]
 
+  # ---------- wave 3 · what needs waves 1 and 2: Kafka, the tunnel, DNS, spare room, log and trace shipping ----------
 
   # Spare room on the workers pool: placeholder pods that real pods preempt, on a KEDA cron schedule
   headroom:
     wave: 3                                    # after KEDA (1) and the workers NodePool (2)
     envs: [prod]                               # QA has no rush hour
     namespace: headroom                        # created by the namespaces component (wave 0)
-    path: gitops/platform/headroom
     ignoreDifferences:                         # the ScaledObject (its HPA) owns the replica count
       - group: apps
         kind: Deployment
@@ -253,7 +267,7 @@ components:
     namespace: monitoring
     chart: {repo: https://open-telemetry.github.io/opentelemetry-helm-charts, name: opentelemetry-collector, version: 0.176.0}
     values:
-      - gitops/platform/operators/tracing/otel-collector/values.yaml
+      - values.yaml
 
   # Alloy DaemonSet: reads every node's pod log files and pushes them to Loki (after Loki: wave 3)
   alloy:
@@ -261,78 +275,44 @@ components:
     wave: 3
     envs: [prod]
     chart: {repo: https://grafana.github.io/helm-charts, name: alloy, version: 1.16.0}   # still in grafana's repo, unlike Loki
-    values: [gitops/platform/operators/alloy/values.yaml]
+    values: [values.yaml]
     parameters:
       alloy.extraEnv[0].name: CLUSTER                     # the `cluster` label on every line
       alloy.extraEnv[0].value: "{{ .Values.cluster.name }}"
 
-  # ClusterIssuer resources for Let's Encrypt (staging and prod) via Route53 DNS-01 challenges
-  cluster-issuers:
-    wave: 2
-    envs: [prod]
-    namespace: cert-manager
-    path: gitops/platform/cert-manager-cluster-issuers
-
-# Kong Gateway proxy and controller + CRDs: KongPlugin, KongConsumer, KongClusterPlugin, TCPIngress, UDPIngress
-  kong:
-    wave: 2
-    envs: [dev, prod]
-    namespace: kong
-    chart: {repo: https://charts.konghq.com, name: ingress, version: 0.24.0}
-    values:
-      - gitops/platform/operators/kong/values.yaml
-      - "gitops/platform/operators/kong/values-{{ .Values.env }}.yaml"
-    ignoreDifferences:
-      - kind: Secret
-        name: kong-controller-validation-webhook-ca-keypair
-        jsonPointers: [/data]
-      - kind: Secret
-        name: kong-controller-validation-webhook-keypair
-        jsonPointers: [/data]
-      - group: admissionregistration.k8s.io
-        kind: ValidatingWebhookConfiguration
-        name: kong-controller-kong-validations
-        jqPathExpressions: [".webhooks[]?.clientConfig.caBundle"]
-
-# ExternalDNS controller + CRD: DNSEndpoint (automatically manages Route53 A/ALIAS records for Gateway/LB)
+  # ExternalDNS controller + CRD: DNSEndpoint (automatically manages Route53 A/ALIAS records for Gateway/LB)
   external-dns:
     wave: 3
     envs: [prod]
     namespace: external-dns
     chart: {repo: https://kubernetes-sigs.github.io/external-dns/, name: external-dns, version: 1.23.0}
-    values: [gitops/platform/external-dns/values.yaml]
+    values: [values.yaml]
     parameters:
       txtOwnerId: "{{ .Values.cluster.name }}"
 
-# Setting up GatewayClass, Gateway, HTTPRoutes, KongPlugins (rate-limit, key-auth), KongConsumer, and partner-key (prod)
-  gateway:
-    wave: 3
-    envs: [dev, prod]
-    namespace: kong
-    path: "gitops/platform/gateway/{{ .Values.env }}"
-
-# Kafka cluster (Kafka + KafkaNodePool + KafkaTopic)
-# Valkey (Redis cache)
-# Postgres Cluster (dev only)
+  # Kafka cluster (Kafka + KafkaNodePool + KafkaTopic)
+  # Valkey (Redis cache)
+  # Postgres Cluster (dev only)
   data:
     wave: 3
     envs: [dev, qa, prod]
     namespace: data
-    path: "gitops/platform/data/{{ .Values.env }}"
+    path: "{{ .Values.env }}"
 
-# Tunnel token (from terraform) that is used for cloudflared pods to establish the CF Tunnel
-  cloudflared-secret:
+  # Cloudflare Tunnel Deployment + Secret/ConfigMap exposing the internal Kong NLB without public ports
+  # ExternalSecret: Tunnel token (from terraform) that is used for cloudflared pods to establish the CF Tunnel
+  cloudflared:
     wave: 3
     envs: [prod]
     namespace: cloudflared
-    path: gitops/platform/secrets/cloudflared
 
-# ExternalSecrets (rds-master, db-users) + db-bootstrap PostSync hook Job that creates RDS databases and roles
-  db:
+  # ---------- wave 4 · last: the databases on RDS and the UIs. Wave 5 is the services (templates/3-microservices-app.yaml) ----------
+
+  # ExternalSecrets (rds-master, db-users) + db-bootstrap PostSync hook Job that creates RDS databases and roles
+  rds-bootstrap:
     wave: 4
     envs: [qa, prod]
     namespace: data
-    path: gitops/platform/secrets/db
     kustomizePatches:
       - target: {group: external-secrets.io, version: v1, kind: ExternalSecret, name: rds-master} # just the external secrets yaml
         # ARN FOR MASTER SECRET - is known only after terraform runs, TODO NOT SURE WHERE THIS COMES FROM
@@ -341,23 +321,14 @@ components:
             path: /spec/dataFrom/0/extract/key
             value: "{{ .Values.cluster.dbMasterSecretArn }}"
 
-# Cloudflare Tunnel Deployment + Secret/ConfigMap exposing the internal Kong NLB without public ports
-  cloudflared:
-    wave: 4
-    envs: [prod]
-    namespace: cloudflared
-    path: gitops/platform/cloudflared
-
-# KubeView: a live, read-only map of the cluster, at kubeview.<domain> through the tunnel (behind Access)
+  # KubeView: a live, read-only map of the cluster, at kubeview.<domain> through the tunnel (behind Access)
   kubeview:
     wave: 4
     envs: [prod]
     namespace: kubeview
-    path: gitops/platform/kubeview
 
-# Kafbat UI: topics, consumer lag and messages (read-only), at kafka-ui.<domain> through the tunnel (behind Access)
+  # Kafbat UI: topics, consumer lag and messages (read-only), at kafka-ui.<domain> through the tunnel (behind Access)
   kafka-ui:
     wave: 4
     envs: [prod]
     namespace: kafka-ui
-    path: gitops/platform/kafka-ui

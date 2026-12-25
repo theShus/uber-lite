@@ -1,0 +1,116 @@
+---
+# Source: microservice/templates/deployment.yaml
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: pricing-service
+  labels:
+    app.kubernetes.io/name: pricing-service
+    app.kubernetes.io/instance: pricing-service
+    app.kubernetes.io/version: "v0.0.0"
+    app.kubernetes.io/part-of: uber-lite
+    app.kubernetes.io/managed-by: Helm
+    helm.sh/chart: microservice-0.14.1
+spec:
+  revisionHistoryLimit: 5
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: pricing-service
+      app.kubernetes.io/instance: pricing-service
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: pricing-service
+        app.kubernetes.io/instance: pricing-service
+        app.kubernetes.io/version: "v0.0.0"
+        app.kubernetes.io/part-of: uber-lite
+        app.kubernetes.io/managed-by: Helm
+        helm.sh/chart: microservice-0.14.1
+      annotations:
+        checksum/config: 24c239e31d72eaff515706fbdfd848be11d48c179c8c2d6c82e939e9c56487cb
+        # /tmp is scratch space: Cluster Autoscaler may drain the node anyway (22.1 §4). Karpenter doesn't ask.
+        cluster-autoscaler.kubernetes.io/safe-to-evict-local-volumes: tmp
+    spec:
+      serviceAccountName: pricing-service
+      automountServiceAccountToken: false
+      terminationGracePeriodSeconds: 30
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: topology.kubernetes.io/zone
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels:
+              app.kubernetes.io/name: pricing-service
+              app.kubernetes.io/instance: pricing-service
+          matchLabelKeys: ["pod-template-hash"]
+      nodeSelector:
+        pool: workers
+      tolerations:
+        - key: pool
+          operator: Equal
+          value: workers
+          effect: NoSchedule
+      containers:
+        - name: app
+          image: <registry>/uber-lite/pricing-service:v0.0.0@sha256:0000000000000000000000000000000000000000000000000000000000000000
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 8080
+            - name: grpc
+              containerPort: 50051
+          envFrom:
+            - configMapRef:
+                name: pricing-service
+          resources:
+            limits:
+              memory: 96Mi
+            requests:
+              cpu: 50m
+              memory: 96Mi
+          startupProbe:
+            failureThreshold: 15
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 2
+          readinessProbe:
+            failureThreshold: 2
+            httpGet:
+              path: /readyz
+              port: http
+            periodSeconds: 5
+          livenessProbe:
+            failureThreshold: 3
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 10
+            timeoutSeconds: 2
+          lifecycle:
+            preStop:
+              sleep:
+                seconds: 5
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: tmp
+          emptyDir:
+            sizeLimit: 64Mi

@@ -1,0 +1,13 @@
+image:
+  tag: dev
+
+externalSecrets: []              # no External Secrets on dev (an empty list replaces the one in values.yaml)
+autoscaling:
+  minReplicas: 1
+
+networkPolicy:
+  extraAllowTo:
+    - {namespace: data, podLabels: {cnpg.io/cluster: postgres}, port: 5432}
+
+vpa:
+  enabled: true                  # recommendations only (updateMode Off): VPA's recommender runs on dev (21.7)

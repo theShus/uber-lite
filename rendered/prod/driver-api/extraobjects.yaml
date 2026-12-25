@@ -1,0 +1,18 @@
+---
+# Source: microservice/templates/extraobjects.yaml
+apiVersion: configuration.konghq.com/v1
+config:
+  fault_tolerant: true
+  limit_by: ip
+  minute: 30
+  policy: redis
+  redis:
+    database: 1
+    host: valkey.data.svc.cluster.local
+    port: 6379
+kind: KongPlugin
+metadata:
+  labels:
+    app.kubernetes.io/part-of: uber-lite
+  name: rl-drivers
+plugin: rate-limiting

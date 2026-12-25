@@ -1,0 +1,12 @@
+image:
+  tag: dev
+
+keda:
+  minReplicaCount: 1                   # dev's own value; prod keeps values.yaml's 2
+
+route:
+  hostnames:
+    internal: ["api.dev.uberlite.xyz"]
+
+vpa:
+  enabled: true                  # recommendations only (updateMode Off): VPA's recommender runs on dev (21.7)

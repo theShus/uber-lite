@@ -1,3 +1,4 @@
+# VALUE: qa.tfvars or prod.tfvars (in Git), picked by make up ENV=...
 variable "env" {
   type = string
   validation {
@@ -11,6 +12,7 @@ variable "region" {
   default = "eu-central-1"
 }
 
+# VALUE: the Makefile passes it (-var state_bucket), read from infra/terraform/backend.hcl on the hub (gitignored)
 variable "state_bucket" {
   type = string
 }

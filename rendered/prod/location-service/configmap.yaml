@@ -1,0 +1,23 @@
+---
+# Source: microservice/templates/configmap.yaml
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: location-service
+  labels:
+    app.kubernetes.io/name: location-service
+    app.kubernetes.io/instance: location-service
+    app.kubernetes.io/version: "v0.0.0"
+    app.kubernetes.io/part-of: uber-lite
+    app.kubernetes.io/managed-by: Helm
+    helm.sh/chart: microservice-0.14.1
+data:
+  KAFKA_BOOTSTRAP: "kafka-kafka-bootstrap.data:9092"
+  LOG_LEVEL: "INFO"
+  OTEL_EXPORTER_OTLP_ENDPOINT: "http://otel-collector.monitoring.svc:4318"
+  OTEL_INSTRUMENTATION_HTTP_CAPTURE_HEADERS_SERVER_REQUEST: "x-request-id"
+  OTEL_SERVICE_NAME: "location-service"
+  OTEL_TRACES_SAMPLER: "parentbased_traceidratio"
+  OTEL_TRACES_SAMPLER_ARG: "1.0"
+  PROCESSING_DELAY_MS: "100"
+  VALKEY_URL: "redis://valkey.data:6379/0"

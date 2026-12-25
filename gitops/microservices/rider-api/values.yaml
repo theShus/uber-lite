@@ -1,0 +1,68 @@
+# The riders' REST API: takes a ride request, gets a price from pricing-service (gRPC), sends ride.requested to Kafka.
+image:
+  repository: rider-api
+
+env:
+  LOG_LEVEL: INFO
+  PRICING_ADDR: dns:///pricing-service-headless.uber-lite.svc.cluster.local:50051 # this is so we hit the headless service for pricing
+  KAFKA_BOOTSTRAP: kafka-kafka-bootstrap.data:9092 # this is used to figure out where the rest of kafka cluster is
+                                                    # this url is ClusterIP made by strimzi
+secretEnv:
+  DATABASE_URL: {secretName: rider-api-db, key: url}
+
+# This service's database login, from AWS Secrets Manager. dev has no External Secrets: tools/dev/dev-secrets.sh makes it there.
+externalSecrets:
+  - name: rider-api-db
+    store: aws-secrets-apps
+    remoteKey: db/rides
+    template:
+      url: "postgresql://{{ .username }}:{{ .password }}@{{ .host }}:{{ .port }}/{{ .dbname }}?sslmode=require"
+
+migration:
+  enabled: true
+
+networkPolicy:
+  allowFrom:
+    - {podName: simulator, port: http}
+    - {namespace: kong, port: http} # opened traffic from the outside (kong proxy pods)
+  allowTo:
+    - {podName: pricing-service, port: 50051}
+    - {namespace: data, podLabels: {strimzi.io/cluster: kafka}, port: 9092}     # Kafka brokers (Strimzi's own label)
+
+route:
+  enabled: true
+  pathPrefixes: ["/rides"]
+  annotations:
+    konghq.com/plugins: key-auth-riders
+
+extraObjects:
+  # Kong checks the apikey header on this service's route. Who may call (KongConsumer) and the key itself are the platform's:
+  # gitops/platform/kong/resources
+  - apiVersion: configuration.konghq.com/v1
+    kind: KongPlugin
+    metadata:
+      name: key-auth-riders
+      labels: {app.kubernetes.io/part-of: uber-lite}
+    plugin: key-auth
+    config:
+      key_names: [apikey]
+      hide_credentials: true       # the key isn't passed on to the service (or its logs)
+
+team: rides
+
+slos:
+  - name: rides-availability
+    objective: 99.5
+    description: POST /rides answers without a 5xx
+    sli:
+      errors: {metric: http_requests_total, matchers: 'method="POST", route="/rides", status=~"5.."'}
+      total: {metric: http_requests_total, matchers: 'method="POST", route="/rides"'}
+  - name: rides-latency
+    objective: 99
+    description: POST /rides answers within 0.5 s
+    sli:
+      good: {metric: http_request_duration_seconds_bucket, matchers: 'method="POST", route="/rides", le="0.5"'}
+      total: {metric: http_request_duration_seconds_count, matchers: 'method="POST", route="/rides"'}
+
+vpa:
+  enabled: true

@@ -1,0 +1,31 @@
+# infra/kind/kind-dev.yaml: the "dev" environment, a kind cluster on the hub VM (k8s-lab, 192.168.100.204).
+# QA and prod run on AWS (EKS). Create, repair or reset it with: make dev-up (RESET=1), not by hand.
+kind: Cluster
+apiVersion: kind.x-k8s.io/v1alpha4
+name: dev
+networking:
+  # The API server listens on every VM interface, so kubectl on your PC can reach it too.
+  # LAN only: never expose a kind API server to the internet.
+  apiServerAddress: "0.0.0.0"
+  apiServerPort: 6443
+nodes:
+  - role: control-plane
+    image: kindest/node:v1.37.0@sha256:a1ed56cfb0e7b93589bdf97c8cd566405a265939e3620fc4f5de89adff580ae5
+    kubeadmConfigPatches:
+      - |
+        kind: ClusterConfiguration
+        apiServer:
+          certSANs: ["192.168.100.204", "k8s-lab", "localhost", "127.0.0.1"]
+    # The dev gateway (Kong, topic 14) gets NodePorts 30080/30443. These lines publish them on the
+    # VM's ports 80/443, so http://192.168.100.204/ from your PC reaches the gateway.
+    extraPortMappings:
+      - {containerPort: 30080, hostPort: 80, protocol: TCP}
+      - {containerPort: 30443, hostPort: 443, protocol: TCP}
+  - role: worker
+    image: kindest/node:v1.37.0@sha256:a1ed56cfb0e7b93589bdf97c8cd566405a265939e3620fc4f5de89adff580ae5
+    labels:
+      topology.kubernetes.io/zone: zone-a     # pretend availability zones, for the spread/HA labs in topic 11
+  - role: worker
+    image: kindest/node:v1.37.0@sha256:a1ed56cfb0e7b93589bdf97c8cd566405a265939e3620fc4f5de89adff580ae5
+    labels:
+      topology.kubernetes.io/zone: zone-b

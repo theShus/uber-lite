@@ -1,0 +1,26 @@
+# Reads ride.matched, runs the trip, sends trip.completed.
+# trip-service: the same in every environment
+image:
+  repository: trip-service
+env:
+  LOG_LEVEL: INFO
+  KAFKA_BOOTSTRAP: kafka-kafka-bootstrap.data:9092
+
+secretEnv:
+  DATABASE_URL: {secretName: trip-service-db, key: url}
+
+# This service's database login, from AWS Secrets Manager. dev has no External Secrets: tools/dev/dev-secrets.sh makes it there.
+externalSecrets:
+  - name: trip-service-db
+    store: aws-secrets-apps
+    remoteKey: db/trips
+    template:
+      url: "postgresql://{{ .username }}:{{ .password }}@{{ .host }}:{{ .port }}/{{ .dbname }}?sslmode=require"
+
+migration:
+  enabled: true
+networkPolicy:
+  allowTo:
+    - {namespace: data, podLabels: {strimzi.io/cluster: kafka}, port: 9092}
+
+team: rides

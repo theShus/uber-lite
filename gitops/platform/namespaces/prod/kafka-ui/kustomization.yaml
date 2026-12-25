@@ -4,4 +4,4 @@ namespace: kafka-ui
 resources:
   - namespace.yaml
 components:
-  - ../../../components/namespace-defaults
+  - ../../components/namespace-defaults

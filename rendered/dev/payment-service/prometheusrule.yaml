@@ -1,0 +1,75 @@
+---
+# Source: microservice/templates/prometheusrule.yaml
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: payment-service-slos
+  labels:
+    app.kubernetes.io/name: payment-service
+    app.kubernetes.io/instance: payment-service
+    app.kubernetes.io/version: "dev"
+    app.kubernetes.io/part-of: uber-lite
+    app.kubernetes.io/managed-by: Helm
+    helm.sh/chart: microservice-0.14.1
+spec:
+  groups:
+    - name: payment-service-payments-success
+      rules:
+        - record: slo:sli_error:ratio_rate5m
+          expr: |-
+            (sum by (namespace, job, team) (rate(payments_total{job="payment-service", result="failed"}[5m]))
+              or sum by (namespace, job, team) (rate(payments_total{job="payment-service", result=~"charged|failed"}[5m])) * 0)
+            / sum by (namespace, job, team) (rate(payments_total{job="payment-service", result=~"charged|failed"}[5m]))
+          labels:
+            slo: payments-success
+        - record: slo:sli_error:ratio_rate30m
+          expr: |-
+            (sum by (namespace, job, team) (rate(payments_total{job="payment-service", result="failed"}[30m]))
+              or sum by (namespace, job, team) (rate(payments_total{job="payment-service", result=~"charged|failed"}[30m])) * 0)
+            / sum by (namespace, job, team) (rate(payments_total{job="payment-service", result=~"charged|failed"}[30m]))
+          labels:
+            slo: payments-success
+        - record: slo:sli_error:ratio_rate1h
+          expr: |-
+            (sum by (namespace, job, team) (rate(payments_total{job="payment-service", result="failed"}[1h]))
+              or sum by (namespace, job, team) (rate(payments_total{job="payment-service", result=~"charged|failed"}[1h])) * 0)
+            / sum by (namespace, job, team) (rate(payments_total{job="payment-service", result=~"charged|failed"}[1h]))
+          labels:
+            slo: payments-success
+        - record: slo:sli_error:ratio_rate6h
+          expr: |-
+            (sum by (namespace, job, team) (rate(payments_total{job="payment-service", result="failed"}[6h]))
+              or sum by (namespace, job, team) (rate(payments_total{job="payment-service", result=~"charged|failed"}[6h])) * 0)
+            / sum by (namespace, job, team) (rate(payments_total{job="payment-service", result=~"charged|failed"}[6h]))
+          labels:
+            slo: payments-success
+        - alert: ErrorBudgetBurn # naslov u teams app
+          expr: |-
+            slo:sli_error:ratio_rate1h{job="payment-service", slo="payments-success"} > (14.4 * (1 - 99 / 100))
+            and
+            slo:sli_error:ratio_rate5m{job="payment-service", slo="payments-success"} > (14.4 * (1 - 99 / 100))
+          for: 2m
+          labels:
+            severity: critical
+            team: payments
+            slo: payments-success
+            long: 1h
+            short: 5m
+          annotations:
+            summary: "payment-service is burning its payments-success error budget 14.4x too fast"
+            description: "A completed trip is charged. Bad events over the last 1h: {{ $value | humanizePercentage }}; the objective is 99%. At this rate the 30-day budget lasts about 2 days."
+        - alert: ErrorBudgetBurn # naslov u teams app
+          expr: |-
+            slo:sli_error:ratio_rate6h{job="payment-service", slo="payments-success"} > (6 * (1 - 99 / 100))
+            and
+            slo:sli_error:ratio_rate30m{job="payment-service", slo="payments-success"} > (6 * (1 - 99 / 100))
+          for: 15m
+          labels:
+            severity: critical
+            team: payments
+            slo: payments-success
+            long: 6h
+            short: 30m
+          annotations:
+            summary: "payment-service is burning its payments-success error budget 6x too fast"
+            description: "A completed trip is charged. Bad events over the last 6h: {{ $value | humanizePercentage }}; the objective is 99%. At this rate the 30-day budget lasts about 5 days."

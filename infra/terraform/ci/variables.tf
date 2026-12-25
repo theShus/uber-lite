@@ -1,3 +1,4 @@
+# VALUE: ci.auto.tfvars (in Git: Terraform loads *.auto.tfvars by itself)
 variable "github_oidc_sub_prefix" {
   description = "GitHub OIDC sub prefix for this repo (owner/repo with immutable IDs)"
   type        = string

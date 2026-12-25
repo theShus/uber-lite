@@ -1,0 +1,22 @@
+# Argo CD's admin password: the same one as Grafana's, from Parameter Store (/uber-lite/prod/ui/admin-password).
+# Set once with `tools/ops/ui-passwords.sh prod --set`; every new cluster picks it up by itself.
+# Argo CD stores only a bcrypt hash. Until this syncs (the first minutes of make up) it has its own random password.
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: argocd-admin
+  namespace: argocd
+  labels: {app.kubernetes.io/part-of: uber-lite}
+  annotations: {argocd.argoproj.io/sync-wave: "2"}
+spec:
+  refreshPolicy: CreatedOnce       # every refresh would make a new hash of the same password
+  secretStoreRef: {kind: ClusterSecretStore, name: aws-parameter-store}
+  target:
+    name: argocd-secret            # Argo CD's own Secret, made by its chart
+    creationPolicy: Merge          # change only this one key, the rest stays Argo CD's
+    template:
+      data:
+        admin.password: "{{ .password | bcrypt }}"
+  data:
+    - secretKey: password
+      remoteRef: {key: ui/admin-password}   # + the store's prefix

@@ -1,0 +1,32 @@
+{{- /*
+  Wave 5, last: one Application that applies gitops/bootstrap/microservices, where the ApplicationSet is.
+  The ApplicationSet then makes one Application per service per cluster (rider-api, rider-api-qa, ...).
+  It waits for the platform (waves 0-4) to be Healthy. Only where Argo CD itself runs (.Values.home).
+  The ApplicationSet is not in this chart, because Helm and the ApplicationSet both use {{"{{ }}"}} and Helm would fill it in first.
+*/ -}}
+
+{{- if .Values.home }}
+# Application that will launch the ApplicationSet and maintain it
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: microservices
+  namespace: {{ .Values.argocdNamespace }}
+  labels:
+    uber-lite/layer: microservices
+  annotations:
+    argocd.argoproj.io/sync-wave: "5"
+spec:
+  project: platform
+  source:
+    repoURL: {{ .Values.repoURL }}
+    targetRevision: {{ .Values.revision }}
+    path: gitops/bootstrap/microservices
+  destination:
+    server: https://kubernetes.default.svc   # the ApplicationSet lives next to Argo CD, whatever it deploys to
+    namespace: {{ .Values.argocdNamespace }}
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+{{- end }}

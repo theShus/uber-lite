@@ -1,0 +1,6 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+commonAnnotations:
+  argocd.argoproj.io/sync-wave: "1"   # after cert-manager itself (wave 0): its webhook checks these
+resources:
+  - clusterissuers.yaml

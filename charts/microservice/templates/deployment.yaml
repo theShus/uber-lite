@@ -1,3 +1,4 @@
+{{- /* The service's pods. No replicas field when an HPA or KEDA owns the count, or every sync would reset it. */ -}}
 apiVersion: apps/v1
 kind: Deployment
 metadata:

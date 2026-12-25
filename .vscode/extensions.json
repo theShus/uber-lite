@@ -1,0 +1,3 @@
+{
+  "recommendations": ["hashicorp.terraform", "redhat.vscode-yaml", "ms-kubernetes-tools.vscode-kubernetes-tools"]
+}

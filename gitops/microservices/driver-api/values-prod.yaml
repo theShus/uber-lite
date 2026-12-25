@@ -3,8 +3,8 @@ route:
     public: ["api.uberlite.xyz"]       # through Cloudflare
     internal: ["api.aws.uberlite.xyz"]
 image:
-  tag: ""   # empty until the first deploy by CI
-  digest: sha256:acb498a23dd6207dcfcca0c2bb45912505c2c3bd60d01c6c3948bc0231576a5e
+  tag: v1.0.45
+  digest: sha256:19e1712fa3f3d0fc7cc2f23d83b8b8b8d64ca2d115f650b1eda97801296142a4
 
 vpa:
   enabled: true                  # recommendations only (updateMode Off); prod lives for a session: a rough first look (21.7)

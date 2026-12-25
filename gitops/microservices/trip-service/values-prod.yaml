@@ -2,8 +2,8 @@ networkPolicy:
   extraAllowTo:
     - {cidr: 10.0.200.0/22, port: 5432} # all data subnets (10.0.200-202.0/24, one per AZ; .203 is free): RDS can land in any of them
 image:
-  tag: ""   # empty until the first deploy by CI
-  digest: sha256:904d56f23ed3fc7cb8750f6e2c528b7d3ae9016b74f6d0bdbf1d5930cff90aa3
+  tag: v1.0.45
+  digest: sha256:dfd8d82f2f6148e6d398e18936d06ef39c306f4d06433e515ba8339965208e9e
 
 vpa:
   enabled: true                  # recommendations only (updateMode Off); prod lives for a session: a rough first look (21.7)

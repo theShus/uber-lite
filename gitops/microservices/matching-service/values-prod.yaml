@@ -1,8 +1,8 @@
 # prod: only vpa differs from values.yaml. image.repository = cluster image prefix + service name (18.4)
 # image.digest is pinned here: a deploy is a PR (18.5)
 image:
-  tag: ""   # empty until the first deploy by CI
-  digest: sha256:1991992db99a80a0267083edd72f1b282d40326a63a4702d80535be7422e4821
+  tag: v1.0.45
+  digest: sha256:99f5648003ef1f2624afb7b5271bc3d0de8e62267f3c88cd54ced73f1b144aee
 
 vpa:
   enabled: true                  # recommendations only (updateMode Off); prod lives for a session: a rough first look (21.7)

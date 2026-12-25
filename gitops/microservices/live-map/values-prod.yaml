@@ -1,7 +1,7 @@
 # prod: https://map.uberlite.xyz, through the tunnel and Cloudflare Access (infra/terraform/tunnel, local.uis)
 image:
-  tag: ""   # empty until the first deploy by CI
-  digest: sha256:0000000000000000000000000000000000000000000000000000000000000000
+  tag: v1.0.46
+  digest: sha256:d3ecb0f45c55018da78a72ecd1b7814680c1def7e98d7129895b758cef60020d
 
 env:
   ENVIRONMENT: prod

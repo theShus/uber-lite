@@ -1,7 +1,7 @@
 # prod: like real phones, out to the internet and back in through Cloudflare, the tunnel, the NLB and Kong
 image:
-  tag: ""   # empty until the first deploy by CI
-  digest: sha256:0000000000000000000000000000000000000000000000000000000000000000
+  tag: v1.0.46
+  digest: sha256:ca2c900f6a85a3c48ed1454d44a80ca35f01bf838cc705ba3db98b88733bb0e2
 
 env:
   RIDER_API: https://api.uberlite.xyz

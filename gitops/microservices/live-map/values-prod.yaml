@@ -1,7 +1,7 @@
 # prod: https://map.uberlite.xyz, through the tunnel and Cloudflare Access (infra/terraform/tunnel, local.uis)
 image:
-  tag: v1.0.46
-  digest: sha256:d3ecb0f45c55018da78a72ecd1b7814680c1def7e98d7129895b758cef60020d
+  tag: v1.0.47
+  digest: sha256:a42c8635b6faa0500b0b2323c1b47d718a96509813623d5e753269754f68d9a7
 
 env:
   ENVIRONMENT: prod

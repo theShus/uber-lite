@@ -32,6 +32,16 @@ STATIC = Path(__file__).parent / "static"
 log = setup_logging(SERVICE)
 
 
+class FreshFiles(StaticFiles):
+    """Browsers and Cloudflare must ask whether a file changed. Without this Cloudflare keeps .js and .css for hours,
+    and after a deploy you see the old page."""
+
+    def file_response(self, *args, **kwargs) -> Response:
+        response = super().file_response(*args, **kwargs)
+        response.headers["Cache-Control"] = "no-cache"
+        return response
+
+
 class Load(BaseModel):
     users: int = Field(ge=0)
 
@@ -92,7 +102,7 @@ def create_app(transport=None) -> FastAPI:
             raise HTTPException(answer.status_code, "the simulator refused that number of people")
         return answer.json()
 
-    app.mount("/", StaticFiles(directory=STATIC, html=True), name="static")
+    app.mount("/", FreshFiles(directory=STATIC, html=True), name="static")
     return app
 
 

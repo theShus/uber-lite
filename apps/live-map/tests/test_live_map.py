@@ -189,7 +189,10 @@ async def test_the_page_and_its_files_are_served(page):
     html = await page.get("/")
     assert html.status_code == 200
     for path in re.findall(r'(?:src|href)="([^"#:]+)"', html.text):
-        assert (await page.get(f"/{path}")).status_code == 200, path
+        file = await page.get(f"/{path}")
+        assert file.status_code == 200 and file.headers["cache-control"] == "no-cache", path
+    again = await page.get("/app.js", headers={"If-None-Match": (await page.get("/app.js")).headers["etag"]})
+    assert again.status_code == 304  # nothing changed: only the question travels, not the file
 
 
 async def test_the_slider(cluster, page):

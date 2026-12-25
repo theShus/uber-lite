@@ -1,0 +1,19 @@
+---
+# Source: microservice/templates/configmap.yaml
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: simulator
+  labels:
+    app.kubernetes.io/name: simulator
+    app.kubernetes.io/instance: simulator
+    app.kubernetes.io/version: "dev"
+    app.kubernetes.io/part-of: uber-lite
+    app.kubernetes.io/managed-by: Helm
+    helm.sh/chart: microservice-0.14.1
+data:
+  DRIVER_API: "http://driver-api"
+  LOG_LEVEL: "INFO"
+  MAX_MINUTES: "15"
+  MAX_USERS: "1000"
+  RIDER_API: "http://rider-api"

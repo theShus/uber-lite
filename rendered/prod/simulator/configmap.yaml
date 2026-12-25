@@ -1,0 +1,24 @@
+---
+# Source: microservice/templates/configmap.yaml
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: simulator
+  labels:
+    app.kubernetes.io/name: simulator
+    app.kubernetes.io/instance: simulator
+    app.kubernetes.io/version: "v0.0.0"
+    app.kubernetes.io/part-of: uber-lite
+    app.kubernetes.io/managed-by: Helm
+    helm.sh/chart: microservice-0.14.1
+data:
+  DRIVER_API: "https://api.uberlite.xyz"
+  LOG_LEVEL: "INFO"
+  MAX_MINUTES: "15"
+  MAX_USERS: "1000"
+  OTEL_EXPORTER_OTLP_ENDPOINT: "http://otel-collector.monitoring.svc:4318"
+  OTEL_INSTRUMENTATION_HTTP_CAPTURE_HEADERS_SERVER_REQUEST: "x-request-id"
+  OTEL_SERVICE_NAME: "simulator"
+  OTEL_TRACES_SAMPLER: "parentbased_traceidratio"
+  OTEL_TRACES_SAMPLER_ARG: "1.0"
+  RIDER_API: "https://api.uberlite.xyz"

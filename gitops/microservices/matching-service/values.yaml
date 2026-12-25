@@ -38,3 +38,7 @@ keda:
         lagThreshold: "20"               # each ride costs a Valkey search and a produce: fewer per consumer
         offsetResetPolicy: earliest
         version: "4.3.1"
+
+metrics:
+  serviceMonitor:
+    interval: 10s                      # live-map shows these numbers moving

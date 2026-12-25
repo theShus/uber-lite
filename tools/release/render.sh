@@ -50,6 +50,7 @@ for env in "${envs[@]}"; do
   for svc in "${services[@]}"; do
     dir=gitops/microservices/$svc
     [ -d "$dir" ] || { echo "✗ no service '$svc' in gitops/microservices" >&2; exit 1; }
+    [ -f "$dir/values-$env.yaml" ] || continue   # not in this environment: the ApplicationSet skips it too
     files=(-f "$dir/values.yaml")
     [ -f "$dir/values-$env.yaml" ] && files+=(-f "$dir/values-$env.yaml")
     tmp=$(mktemp -d)

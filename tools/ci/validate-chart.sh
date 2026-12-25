@@ -17,6 +17,7 @@ for env in "${envs[@]}"; do
   mkdir -p "$out/$env"
   for dir in gitops/microservices/*/; do
     svc=$(basename "$dir")
+    [ -f "$dir/values-$env.yaml" ] || continue   # not in this environment: the ApplicationSet skips it too
     files=(-f "$dir/values.yaml")
     [ -f "$dir/values-$env.yaml" ] && files+=(-f "$dir/values-$env.yaml")
     echo "== $svc ($env)"

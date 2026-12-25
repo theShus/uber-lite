@@ -6,9 +6,8 @@
 #   make sim-api MIN=10       or   tools/ops/sim.sh api 10 [extra simulator flags]
 # The script swaps in the newest ECR image and the duration, then applies this file.
 #
-# Rate limit: rl-drivers allows 30 requests/minute per client IP, and all of this Job's traffic leaves through
-# the one NAT IP (Kong reads it from CF-Connecting-IP). 4 drivers pinging every 10 s = ~24/min, under the limit.
-# Raise --drivers and you get 429s in the "pings" summary: that is the limit working, not a bug.
+# Rate limit: rl-drivers allows 30 requests/minute per phone (X-Device-Id, which the simulator sends for each driver).
+# --ping-interval 1 is 60 a minute: you get 429s in the "pings" summary. That is the limit working, not a bug.
 # Rides have no rate limit (key-auth only).
 apiVersion: batch/v1
 kind: Job

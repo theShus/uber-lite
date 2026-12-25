@@ -30,3 +30,7 @@ keda:
         activationLagThreshold: "0"      # one waiting notification wakes it up
         offsetResetPolicy: earliest      # must match the consumer's auto.offset.reset (core/kafka.py)
         version: "4.3.1"                 # the brokers' version, for KEDA's Kafka client; its default predates Kafka 4
+
+metrics:
+  serviceMonitor:
+    interval: 10s                      # live-map shows these numbers moving

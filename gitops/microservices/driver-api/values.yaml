@@ -20,7 +20,9 @@ route:
     konghq.com/plugins: rl-drivers # connecting the RL pluging to the route
 
 extraObjects:
-  # 30 requests a minute per client IP, counted in Valkey so both Kong replicas share the count. Above it: 429.
+  # 30 requests a minute per phone, counted in Valkey so both Kong replicas share the count. Above it: 429.
+  # Not per IP: a mobile carrier puts thousands of phones behind one address. No X-Device-Id header: Kong counts by IP.
+  # A caller can invent device IDs, so this stops a broken app, not an attacker. That needs drivers who log in.
   - apiVersion: configuration.konghq.com/v1
     kind: KongPlugin
     metadata:
@@ -29,7 +31,8 @@ extraObjects:
     plugin: rate-limiting
     config:
       minute: 30
-      limit_by: ip
+      limit_by: header
+      header_name: X-Device-Id
       policy: redis
       redis:
         host: valkey.data.svc.cluster.local
@@ -70,3 +73,7 @@ slos:
     sli:
       errors: {metric: http_requests_total, matchers: 'method="POST", route="/drivers/{driver_id}/location", status=~"5.."'}
       total: {metric: http_requests_total, matchers: 'method="POST", route="/drivers/{driver_id}/location"'}
+
+metrics:
+  serviceMonitor:
+    interval: 10s                      # live-map shows these numbers moving

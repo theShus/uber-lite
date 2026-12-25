@@ -17,6 +17,20 @@ export const short = n => (n >= 100 ? Math.round(n).toLocaleString("en") : n >= 
 /** Trains a second for that many requests a second: more is always more, but 250 must not cover the line. */
 const trains = rate => (rate < 0.02 ? 0 : rate <= 1 ? rate : Math.min(3.4, 1 + Math.log2(rate) * 0.3));
 
+/** Two corners outside the VPC: what the colours mean, and what the signs mean. */
+function legend(svg) {
+  const row = (x, y, draw, text) => { draw(y); add(svg, "text", { x: x + 40, y: y + 5, class: "meta" }, text); };
+  const title = (y, text) => add(svg, "text", { x: 16, y, class: "b small" }, text);
+  title(30, "Lines");
+  [["rides", "a ride, start to end"], ["places", "where the drivers are"], ["news", "notifications"], ["price", "what does it cost?"]]
+    .forEach(([color, text], i) => row(16, 48 + i * 20, y => add(svg, "path", { d: `M20,${y} H44`, class: `line ${color} key` }), text));
+  title(470, "Signs");
+  row(16, 488, y => add(svg, "rect", { x: 25, y: y - 2.75, width: 14, height: 5.5, rx: 2, class: "train" }), "requests on their way");
+  row(16, 507, y => { add(svg, "circle", { cx: 26, cy: y, r: 5, class: "pod" }); add(svg, "circle", { cx: 40, cy: y, r: 4.5, class: "pod starting still" }); }, "a pod, one starting");
+  row(16, 526, y => [0, 1, 2].forEach(i => add(svg, "circle", { cx: 23 + i * 9, cy: y, r: 3.4, class: "places-dot" })), "messages waiting");
+  row(16, 545, y => add(svg, "rect", { x: 21, y: y - 6, width: 24, height: 12, rx: 6, class: "plate asleep-key" }), "asleep, no pods");
+}
+
 export class ClusterMap {
   constructor(svg, onSelect) {
     this.onSelect = onSelect;
@@ -29,8 +43,11 @@ export class ClusterMap {
     add(svg, "text", { x: 1060, y: 393, class: "meta", "text-anchor": "middle" }, "messages wait here");
     this.lines = LINES.map(line => this.#line(svg, line));
     this.trainLayer = add(svg, "g");
+    this.links = add(svg, "g", { class: "links" });
     this.platforms = Object.entries(PLATFORMS).map(([name, p]) => this.#platform(svg, name, p));
     this.stops = Object.entries(STOPS).map(([id, s]) => this.#stop(svg, id, s));
+    legend(svg);
+    this.boards = add(svg, "g", { "aria-hidden": "true" }); // the event list says the same
     this.trains = [];
     this.last = performance.now();
     requestAnimationFrame(now => this.#frame(now));
@@ -61,15 +78,14 @@ export class ClusterMap {
       if (e.key === "Enter" || e.key === " ") { e.preventDefault(); select(); }
     });
     const tall = s.kind === "edge";
-    const plate = add(group, "rect", { class: "plate", rx: 15 });
+    const plate = add(group, "rect", { class: "plate", rx: s.kind === "store" ? 3 : 15 });
     const above = s.label === "above";
     const half = tall ? 27 : 15;
-    const lines = s.kind ? 1 : 2;
-    const nameY = above ? s.y - half - 10 - (tall ? 0 : (lines - 1) * 19) : s.y + half + 20;
-    add(group, "text", { x: s.x, y: nameY, "text-anchor": "middle", class: "b" }, s.name);
-    const meta = s.kind === "people" ? null
-      : add(group, "text", { x: s.x, y: tall ? s.y + half + 21 : nameY + 19, "text-anchor": "middle", class: "meta" }, s.meta);
-    const node = { id, ...s, group, plate, meta, tall, dots: add(group, "g") };
+    const lines = tall ? 1 : 2;
+    const nameY = s.kind === "store" ? s.y - 26 : above ? s.y - half - 10 - (tall ? 0 : (lines - 1) * 19) : s.y + half + 20;
+    const name = add(group, "text", { x: s.x, y: nameY, "text-anchor": "middle", class: "b" }, s.name);
+    const meta = add(group, "text", { x: s.x, y: tall ? s.y + half + 21 : s.kind === "store" ? s.y + 38 : nameY + 19, "text-anchor": "middle", class: "meta" }, s.meta);
+    const node = { id, ...s, group, plate, name, meta, tall, dots: add(group, "g") };
     this.#pods(node, s.pods ? 1 : 0, s.pods ? 1 : 0);
     return node;
   }
@@ -80,7 +96,7 @@ export class ClusterMap {
     if (stop.key === key) return;
     stop.key = key;
     const all = Math.max(ready, wanted), gap = 16;
-    const [w, h] = stop.tall ? [30, Math.max(54, all * gap + 16)] : stop.kind === "people" ? [30, 30] : [Math.max(82, all * gap + 18), 30];
+    const [w, h] = stop.tall ? [30, Math.max(54, all * gap + 16)] : stop.kind === "people" ? [30, 30] : stop.kind === "store" ? [64, 32] : [Math.max(82, all * gap + 18), 30];
     for (const [name, value] of Object.entries({ x: stop.x - w / 2, y: stop.y - h / 2, width: w, height: h })) stop.plate.setAttribute(name, value);
     stop.dots.replaceChildren();
     for (let i = 0; i < all; i++) {
@@ -92,7 +108,34 @@ export class ClusterMap {
   }
 
   select(id) {
+    this.selected = id;
     for (const s of this.stops) s.group.classList.toggle("on", s.id === id);
+    const picked = this.stops.find(s => s.id === id);
+    this.light(picked?.users ? new Set([id, ...picked.users]) : null);
+    this.links.replaceChildren();
+    for (const user of picked?.users ?? []) {
+      const { x, y } = STOPS[user];
+      add(this.links, "line", { x1: picked.x, y1: picked.y, x2: x, y2: y });
+    }
+  }
+
+  /** Shows only these stops at full strength; null: all of them. */
+  light(ids) {
+    for (const s of this.stops) s.group.classList.toggle("dim", Boolean(ids) && !ids.has(s.id));
+  }
+
+  /** A station board next to the stop, for a few seconds. */
+  announce(app, title, why) {
+    const stop = this.stops.find(s => s.pods === app);
+    if (!stop?.say) return;
+    this.boards.querySelector(`[data-stop=${stop.id}]`)?.remove();
+    const [x, y] = stop.say, group = add(this.boards, "g", { class: "board", "data-stop": stop.id });
+    const plate = add(group, "rect", { rx: 5 });
+    const words = [add(group, "text", { x, y: why ? y - 3 : y + 6, "text-anchor": "middle", class: "b" }, title)];
+    if (why) words.push(add(group, "text", { x, y: y + 16, "text-anchor": "middle", class: "why" }, why));
+    const width = Math.max(...words.map(w => w.getComputedTextLength())) + 24, height = why ? 48 : 32;
+    for (const [name, value] of Object.entries({ x: x - width / 2, y: y - height / 2, width, height })) plate.setAttribute(name, value);
+    setTimeout(() => group.remove(), 7000);
   }
 
   update(state) {
@@ -113,7 +156,11 @@ export class ClusterMap {
       s.group.classList.toggle("asleep", Boolean(pods) && pods.wanted === 0 && pods.ready === 0);
       s.group.classList.toggle("trouble", Boolean(pods) && pods.wanted > 0 && pods.ready === 0);
       if (absent) s.meta.textContent = s.id === "kong" ? "skipped" : "prod only";
-      if (s.rate) s.meta.textContent = [`${short(s.rate(state))}/s`, s.by, s.store === "Postgres" && state.edge ? "RDS" : s.store].filter(Boolean).join(", ");
+      if (s.count) s.meta.textContent = state.load ? `${short(state.load[s.count] ?? 0)} ${state.load[s.count] === 1 ? "person" : "people"}` : "";
+      else if (s.kind === "store") {
+        s.meta.textContent = `${short(s.rate(state))} ${s.unit}`;
+        if (s.id === "postgres") s.name.textContent = state.edge ? "RDS Postgres" : "Postgres";
+      } else if (s.rate) s.meta.textContent = [`${short(s.rate(state))}/s`, s.by, s.store === "Postgres" && state.edge ? "RDS" : s.store].filter(Boolean).join(", ");
     }
   }
 

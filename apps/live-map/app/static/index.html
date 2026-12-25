@@ -21,6 +21,11 @@
   <svg id="map" viewBox="0 0 1440 552" role="group" aria-label="How requests and messages move through the cluster. Every stop can be selected for details."></svg>
 </main>
 
+<section class="yard" aria-label="Nodes, and the pods on them">
+  <div class="yard-name"><h2>Nodes</h2><p id="yard-note"></p></div>
+  <div id="yard"></div>
+</section>
+
 <section class="deck">
   <form id="load" aria-label="Load">
     <div class="people">
@@ -36,7 +41,7 @@
     <p id="load-note" aria-live="polite"></p>
   </form>
 
-  <figure id="chart" aria-label="The last ten minutes: people, messages waiting, and pods"></figure>
+  <figure id="chart" aria-label="The last ten minutes: people, messages waiting, pods and nodes"></figure>
 
   <aside id="side" aria-live="polite">
     <h2 id="side-title">What just happened</h2>

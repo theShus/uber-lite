@@ -6,7 +6,7 @@ import re
 import httpx
 import pytest
 
-from app.collector import TOPICS, Collector, number, queries
+from app.collector import TOPICS, Collector, number, queries, table_queries
 from app.main import create_app
 
 
@@ -19,8 +19,45 @@ class Cluster:
         self.nodes = 3
         self.wanted = {"rider-api": 2, "matching-service": 1, "notification-service": 0, "kong-gateway": 2}
         self.waiting = {"ride.requested": 0}
+        first = {"node": "ip-0.internal"}
+        self.pods = [("rider-api-abc", first), ("matching-service-def", first), ("simulator-xyz", first)]
+
+    def tables(self, q: str) -> list[tuple[dict, str]] | None:
+        names = [f"ip-{n}.internal" for n in range(self.nodes)]
+        if "kube_node_info)" in q and "internal_ip" in q:
+            return [({"node": n, "internal_ip": f"10.0.0.{i}"}, "1") for i, n in enumerate(names)]
+        if "kube_node_created" in q:
+            return [({"node": n}, str(100 + i)) for i, n in enumerate(names)]
+        if "kube_node_status_condition" in q:
+            return [({"node": n}, "1") for n in names]
+        if "offering_price" in q:
+            return [({"instance_type": "c6a.large", "capacity_type": "spot", "zone": "eu-central-1a"}, "0.04")]
+        if "karpenter_nodes_allocatable" in q:
+            kind = {"instance_type": "c6a.large", "capacity_type": "spot", "zone": "eu-central-1a", "arch": "amd64"}
+            return [({"node_name": names[-1], **kind}, "1.93")]
+        if "node_cpu_seconds" in q:
+            return [({"instance": "10.0.0.0:9100"}, "0.25")]
+        if "kube_pod_status_ready" in q:
+            return [({"pod": "rider-api-abc-1"}, "1")]
+        if "count by (node)" in q:
+            return [({"node": names[0]}, "12")]
+        if "kube_pod_info" in q:
+            return [
+                ({"pod": f"{rs}-1", "namespace": "uber-lite", "created_by_name": rs, **on}, "1") for rs, on in self.pods
+            ]
+        if "horizontalpodautoscaler_s" in q:
+            hpa = {"horizontalpodautoscaler": "keda-hpa-matching-service"}
+            if "replicas" in q:
+                return [(hpa, "1" if "min" in q else "6"), ({"horizontalpodautoscaler": "keda-hpa-headroom"}, "4")]
+            metric = {"metric_name": "s0-kafka-ride-requested", "metric_target_type": "average"}
+            return [({**hpa, **metric}, "3.5" if "status" in q else "20")]
+        return None
 
     def series(self, q: str) -> list[tuple[dict, str]]:
+        if (table := self.tables(q)) is not None:
+            return table
+        if "label_replace" in q:
+            return [({"step": "ordered"}, "12.04")]
         if "5.." in q:
             return []
         if "_bucket" in q:
@@ -68,6 +105,7 @@ async def test_the_picture(collector):
     assert state["totals"]["requests_per_s"] == 248.5 and state["totals"]["nodes"] == 3
     assert state["totals"]["p95_ms"] == 0  # NaN: nothing was measured
     assert set(state["topics"]) == set(TOPICS)
+    assert state["journey"]["ordered"] == 12 and state["journey"]["charged"] == 0
     assert state["totals"]["pods"] == 3  # Kong isn't one of our services
     json.dumps(state, allow_nan=False)
 
@@ -76,12 +114,44 @@ async def test_every_change_becomes_a_sentence(cluster, collector):
     await collector.refresh()
     assert collector.state["events"] == []
     cluster.wanted["matching-service"], cluster.waiting["ride.requested"], cluster.nodes = 3, 84, 4
+    cluster.pods.append(("driver-api-new", {}))
     await collector.refresh()
     told = {(e["who"], e["what"], e["why"]) for e in collector.state["events"]}
     assert told == {
         ("matching-service", "1 to 3 pods", "84 waiting"),
-        (None, "3 to 4 nodes", "Karpenter"),
+        (None, "a new node", "c6a.large spot"),
+        (None, "1 pod waits for a node", ""),
     }
+    ids = [e["id"] for e in collector.state["events"]]
+    assert ids == sorted(set(ids), reverse=True)
+
+
+async def test_which_pod_is_on_which_node(collector):
+    await collector.refresh()
+    first, *_, last = collector.state["nodes"]
+    assert [(p["app"], p["ready"]) for p in first["pods"]] == [("rider-api", True), ("matching-service", False)]
+    assert first["others"] == 10 and first["cpu"] == 0.25 and not first["karpenter"]
+    assert (last["type"], last["spot"], last["price"]) == ("c6a.large", True, 0.04)
+    assert collector.state["totals"]["dollars_per_hour"] == 0.04 and collector.state["homeless"] == []
+
+
+async def test_what_the_autoscaler_looks_at(collector):
+    await collector.refresh()
+    assert collector.state["scalers"] == {
+        "matching-service": {
+            "keda": True,
+            "min": 1,
+            "max": 6,
+            "looks_at": [{"what": "messages", "now": 3.5, "target": 20}],
+        }
+    }
+
+
+async def test_done_but_not_committed_is_not_waiting(cluster, collector):
+    cluster.waiting["ride.requested"] = 38  # 8.1 a second for 5 seconds are 40
+    await collector.refresh()
+    assert collector.state["topics"]["ride.requested"]["waiting"] == 0
+    assert collector.state["topics"]["ride.requested"]["lag"] == 38
 
 
 async def test_without_prometheus_the_last_picture_stays(cluster, collector):
@@ -97,7 +167,7 @@ def test_numbers():
 
 
 def test_the_brackets_match():
-    for promql in queries("30s", "a|b").values():
+    for promql in [*queries("30s", "a|b").values(), *table_queries("a|b").values()]:
         for opening, closing in ("()", "{}", "[]"):
             assert promql.count(opening) == promql.count(closing), promql
         assert not re.search(r"\{\{|\}\}", promql)

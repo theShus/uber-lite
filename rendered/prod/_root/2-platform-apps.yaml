@@ -145,6 +145,9 @@ spec:
               - op: replace
                 path: /spec/acme/solvers/0/dns01/route53/hostedZoneID
                 value: "<public-zone-id>"
+              - op: replace                              # the second solver (public names) writes into the same zone
+                path: /spec/acme/solvers/1/dns01/route53/hostedZoneID
+                value: "<public-zone-id>"
             target:
               group: cert-manager.io
               kind: ClusterIssuer

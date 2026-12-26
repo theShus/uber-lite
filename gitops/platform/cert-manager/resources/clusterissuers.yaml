@@ -16,6 +16,16 @@ spec:
           route53:
             region: eu-central-1
             hostedZoneID: public-zone-id-placeholder   # the root Application patches the real ID in (Terraform -> root values -> kustomizePatches)
+      # The public names. uberlite.xyz is at Cloudflare, where one hand-made record points the proof at Route 53:
+      #   _acme-challenge.uberlite.xyz  CNAME  acme-public.aws.uberlite.xyz
+      # A more specific zone wins, so *.aws.uberlite.xyz still uses the solver above.
+      - selector:
+          dnsZones: ["uberlite.xyz"]
+        dns01:
+          cnameStrategy: Follow                      # follow that CNAME and write the TXT record where it points
+          route53:
+            region: eu-central-1
+            hostedZoneID: public-zone-id-placeholder   # the same public zone, patched in the same way
 ---
 apiVersion: cert-manager.io/v1
 kind: ClusterIssuer
@@ -35,3 +45,13 @@ spec:
           route53:
             region: eu-central-1
             hostedZoneID: public-zone-id-placeholder   # the root Application patches the real ID in (Terraform -> root values -> kustomizePatches)
+      # The public names. uberlite.xyz is at Cloudflare, where one hand-made record points the proof at Route 53:
+      #   _acme-challenge.uberlite.xyz  CNAME  acme-public.aws.uberlite.xyz
+      # A more specific zone wins, so *.aws.uberlite.xyz still uses the solver above.
+      - selector:
+          dnsZones: ["uberlite.xyz"]
+        dns01:
+          cnameStrategy: Follow                      # follow that CNAME and write the TXT record where it points
+          route53:
+            region: eu-central-1
+            hostedZoneID: public-zone-id-placeholder   # the same public zone, patched in the same way

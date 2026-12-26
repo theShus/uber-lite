@@ -4,7 +4,11 @@
 #   the Gateway's tls block (gateway.yaml, certificateRefs) references that same Secret
 # Before S17 this was the annotation cert-manager.io/cluster-issuer on the Gateway, and cert-manager made this object by itself.
 
-# The wildcard certificate for the internal names. cert-manager orders it from Let's Encrypt and renews the Secret.
+# One certificate with two wildcards: the internal names and the public names. cert-manager orders it from
+# Let's Encrypt and renews the Secret. Both HTTPS listeners in gateway.yaml use it.
+#   *.aws.uberlite.xyz   proven in the public Route 53 zone
+#   *.uberlite.xyz       that zone is at Cloudflare: a CNAME there sends the proof to Route 53 (clusterissuers.yaml)
+# The name still says "aws": the backup and restore scripts look for exactly this Secret.
 # The name matches the Secret on purpose: tools/aws/tls-restore.sh puts yesterday's Secret back before a build, and
 # cert-manager keeps it only if it was issued for a Certificate of this name.
 apiVersion: cert-manager.io/v1
@@ -16,6 +20,6 @@ metadata:
     app.kubernetes.io/part-of: uber-lite
 spec:
   secretName: aws-wildcard-tls
-  dnsNames: ["*.aws.uberlite.xyz"]
+  dnsNames: ["*.aws.uberlite.xyz", "*.uberlite.xyz"]
   privateKey: {algorithm: ECDSA, size: 256}
   issuerRef: {group: cert-manager.io, kind: ClusterIssuer, name: letsencrypt-prod}

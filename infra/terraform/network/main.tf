@@ -23,8 +23,8 @@ locals {
 
 resource "aws_vpc" "this" {
   cidr_block           = var.vpc_cidr
-  enable_dns_support   = true
-  enable_dns_hostnames = true
+  enable_dns_support   = true # <-- this turns on the AWS VPC DNS resolver, our corde dns contacts this one for internet hostnames, it sits in the 2nd ip of ENI
+  enable_dns_hostnames = true # <-- this turns on hosnames for our Nodes
   tags                 = { Name = "ul-${var.env}" }
 }
 

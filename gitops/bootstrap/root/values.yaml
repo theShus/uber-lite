@@ -72,6 +72,9 @@ components:
           - op: replace
             path: /spec/acme/solvers/0/dns01/route53/hostedZoneID
             value: "{{ .Values.cluster.publicZoneId }}"
+          - op: replace                              # the second solver (public names) writes into the same zone
+            path: /spec/acme/solvers/1/dns01/route53/hostedZoneID
+            value: "{{ .Values.cluster.publicZoneId }}"
 
   # Chart: ESO (external secret operator) for syncing AWS secrets + CRDs: ExternalSecret, SecretStore, ClusterSecretStore, Password (generator)
   # Resources: ClusterSecretStore resources connecting ESO to AWS Secrets Manager and Parameter Store

@@ -30,13 +30,16 @@ resource "cloudflare_zero_trust_tunnel_cloudflared_config" "api" {
   config = {
     ingress = concat(
       [{
-        # The API goes through the internal load balancer, by its internal name: only the private zone knows it.
-        # No origin_request, because both names are already right:
-        #   SNI: this tells kong what Cert to give, he knows to give one that is on the api.aws.* route (gatway can hold many certs).
-        #        It comes from the name in `service`.
-        #   Host header: tells kong from what route it came. It stays api.<domain>, which the routes list as their public name.
+        # The API goes through the internal load balancer. Three names, each with its own job:
+        #   service             where to connect: a DNS lookup in the private zone gives the NLB's address, nothing more.
+        #   origin_server_name  the SNI, and the name Kong's certificate must cover. Kong picks the certificate by it.
+        #   Host header         stays api.<domain>, as the phone sent it. Kong picks the route by it.
+        # SNI and Host are the same name, so the request lands on the gateway's https-public listener (gateway.yaml).
         hostname = "api.${var.domain}"
         service  = "https://api.aws.${var.domain}:443"
+        origin_request = {
+          origin_server_name = "api.${var.domain}"
+        }
       }],
       [for name, service in local.uis : {
         # The UIs skip Kong and go straight to their Service.

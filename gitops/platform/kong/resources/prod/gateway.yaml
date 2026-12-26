@@ -1,10 +1,9 @@
 # prod: two HTTPS listeners on the same port. The route's hostnames decide which ones it attaches to.
-#   https          internal names (*.aws.uberlite.xyz), from the private DNS zone
-#   https-public   public names (*.uberlite.xyz), as Cloudflare's visitors type them
-# cloudflared connects by the internal name (SNI api.aws.uberlite.xyz) and sends the public name in the Host header.
-# So every TLS handshake uses the first listener's name, and the second one can list the same certificate.
-# The certificate is its own object, certificate.yaml. No cert-manager annotation here: cert-manager would then ask for
-# every listener's hostname, and *.uberlite.xyz can't be proven (that zone is at Cloudflare, not in Route 53).
+#   https          internal names (*.aws.uberlite.xyz): cluster-internal callers, and the name ExternalDNS writes
+#   https-public   public names (*.uberlite.xyz): what cloudflared says for the API
+# On each listener the SNI, the Host header and the certificate use the same name.
+# Both listeners use one Secret: its certificate holds both wildcards (certificate.yaml).
+# No cert-manager annotation here: the certificate is its own object.
 apiVersion: gateway.networking.k8s.io/v1
 kind: Gateway
 metadata:
@@ -47,3 +46,36 @@ spec:
           from: Selector              # only namespaces that carry this label may attach routes
           selector:
             matchLabels: {gateway-access: "true"}
+
+# ---------------------------------------------------------------------------------------------------------------------
+# WHY IT IS BUILT LIKE THIS (decided Dec 2026)
+#
+# THE PROBLEM: cloudflared finds Kong by the internal name (api.aws.uberlite.xyz, the NLB's record in the private zone),
+# but the phone asked for api.uberlite.xyz. By default cloudflared then says the internal name in the TLS handshake (SNI)
+# and sends the public name in the Host header: one request, two names.
+# The rule we want: on one connection the SNI, the certificate and the Host header all use the same name.
+#
+# OPTION 4, the public name end to end (WHAT RUNS NOW)
+#   How: the certificate also covers *.uberlite.xyz, and the tunnel sets origin_server_name = api.<domain> (tunnel/main.tf).
+#        The internal name is only the address cloudflared looks up. SNI and Host are both api.uberlite.xyz.
+#   + every name agrees, so it follows the Gateway API spec and works on any gateway
+#   + Kong's logs and the apps see the name the client really used
+#   - cert-manager must prove a Cloudflare name: one CNAME in Cloudflare and a second solver (clusterissuers.yaml)
+#
+# OPTION 1, two listeners, both with only the *.aws certificate (what ran before)
+#   + nothing to set up in the tunnel or the issuer
+#   - SNI (internal) and Host (public) differ. Kong allows it, stricter gateways answer 421 Misdirected Request,
+#     and the Gateway API is moving that way (GEP-3567)
+#   - https-public named a certificate that didn't cover its own hostname
+#
+# OPTION 2, rewrite the Host in the tunnel: origin_request = { http_host_header = "api.aws.<domain>" }
+#   + one listener, one name everywhere, no extra certificate. The simplest one, and the next best
+#   - Kong and the apps see the internal name: bad if an app builds links, redirects or cookies from the Host header
+#
+# OPTION 3, one listener with no `hostname` (it then accepts any name; the Host header decides at the route)
+#   + one listener, nothing rewritten, the apps see the public name
+#   - the listener stops filtering names, and SNI and Host still differ
+#
+# THE SAME IN ALL FOUR: the route lists the internal hostname too. ExternalDNS reads it there and writes the record
+# (api.aws -> NLB) into the private zone. Without that record cloudflared can't find the NLB.
+# ---------------------------------------------------------------------------------------------------------------------

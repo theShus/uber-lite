@@ -57,7 +57,7 @@ module "eks" {
   create_cloudwatch_log_group = false # default: a log group with 90-day retention
   enable_irsa                 = false # Pod Identity instead, so no OIDC provider
 
-  addons = {
+  addons = { #addon means AWS is managing this instead of us manually, so aws keeps the CNI versino matched to the EKS version for example
     vpc-cni = {
       before_compute = true # nodes must find the CNI configured when they join
       configuration_values = jsonencode({

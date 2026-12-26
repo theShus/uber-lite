@@ -21,13 +21,14 @@ class PgTripStore:
         async with self.pool.connection() as conn:
             cur = await conn.execute(
                 """
-                INSERT INTO trips (ride_id, rider_id, driver_id, amount_cents, currency, status, completes_at)
+                INSERT INTO trips (ride_id, rider_id, driver_id, amount_cents, currency, status, completes_at,
+                                   traceparent)
                 VALUES (%(ride_id)s, %(rider_id)s, %(driver_id)s, %(amount_cents)s, %(currency)s, 'started',
-                        now() + make_interval(secs => %(duration_s)s))
+                        now() + make_interval(secs => %(duration_s)s), %(traceparent)s)
                 ON CONFLICT (ride_id) DO NOTHING
                 RETURNING ride_id
                 """,
-                trip | {"duration_s": duration_s},
+                {"traceparent": None} | trip | {"duration_s": duration_s},
             )
             return await cur.fetchone() is not None
 
@@ -42,7 +43,7 @@ class PgTripStore:
             cur = conn.cursor(row_factory=dict_row)
             await cur.execute(
                 """
-                SELECT ride_id::text AS ride_id, rider_id, driver_id, amount_cents, currency
+                SELECT ride_id::text AS ride_id, rider_id, driver_id, amount_cents, currency, traceparent
                 FROM trips WHERE status = 'started' AND completes_at <= now()
                 ORDER BY completes_at LIMIT %s FOR UPDATE SKIP LOCKED
                 """,
@@ -62,7 +63,10 @@ class PgTripStore:
         async with self.pool.connection() as conn:
             cur = conn.cursor(row_factory=dict_row)
             await cur.execute("SELECT * FROM trips WHERE ride_id = %s", (ride_id,))
-            return await cur.fetchone()
+            trip = await cur.fetchone()
+            if trip:
+                trip.pop("traceparent")  # ours, not part of the API's answer
+            return trip
 
     async def close(self) -> None:
         await self.pool.close()

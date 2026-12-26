@@ -20,4 +20,13 @@ MIGRATIONS = [
         CREATE INDEX trips_due_idx ON trips (completes_at) WHERE status = 'started';
         """,
     ),
+    (
+        2,
+        "trips remember the trace",
+        """
+        -- The scheduler completes the trip later, outside the ride.matched handler. It continues the trace from here.
+        -- Nullable, so pods of the previous version can still write rows.
+        ALTER TABLE trips ADD COLUMN traceparent text;
+        """,
+    ),
 ]

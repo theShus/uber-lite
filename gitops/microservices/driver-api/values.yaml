@@ -22,7 +22,10 @@ route:
 extraObjects:
   # 30 requests a minute per phone, counted in Valkey so both Kong replicas share the count. Above it: 429.
   # Not per IP: a mobile carrier puts thousands of phones behind one address. No X-Device-Id header: Kong counts by IP.
-  # A caller can invent device IDs, so this stops a broken app, not an attacker. That needs drivers who log in.
+  # The app's own code sends X-Device-Id (here the simulator, simulate.py). It isn't automatic, and nobody checks it:
+  # a caller can invent a new ID for every request. So this stops a broken app, not an attacker.
+  # In production: the driver logs in, the app sends a signed token, Kong checks it and counts per user (limit_by: consumer),
+  # plus a rough limit per IP at Cloudflare's edge against floods. We can't yet: our drivers don't log in.
   - apiVersion: configuration.konghq.com/v1
     kind: KongPlugin
     metadata:

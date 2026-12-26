@@ -14,6 +14,7 @@ import pytest
 from psycopg_pool import AsyncConnectionPool
 
 from app.core import db
+from app.core.propagation import continue_trace, current_traceparent
 from app.migrations import MIGRATIONS
 from app.store import PgRideStore
 
@@ -106,3 +107,18 @@ async def test_two_relays_never_send_the_same_row(store):
     release.set()
     assert await a == 1
     assert await store.outbox_size() == 0
+
+
+async def test_an_event_leaves_the_outbox_in_the_trace_that_wrote_it(store):
+    ride = new_ride()
+    parent = "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01"
+    with continue_trace(parent):
+        await store.create(ride, "ride.requested", {"ride_id": ride["id"]})
+    sent = {}
+
+    async def send(_topic, key, _payload):
+        sent[key] = current_traceparent()
+
+    while await store.relay_outbox(send):  # outside the trace, like the relay
+        pass
+    assert sent[ride["id"]] == parent

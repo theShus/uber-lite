@@ -38,8 +38,8 @@ resource "cloudflare_zero_trust_tunnel_cloudflared_config" "api" {
         hostname = "api.${var.domain}"
         service  = "https://api.aws.${var.domain}:443"
         origin_request = {
-          origin_server_name = "api.${var.domain}"
-        }
+          origin_server_name = "api.${var.domain}" # SNI - we are requeting a cert with the same domain as CF (api.uberlite.xyz), so our host would be the same as the SNI.
+        }                                          # we need to then set the SNI because otherwise it will use the service for TLS insdead of SNI.
       }],
       [for name, service in local.uis : {
         # The UIs skip Kong and go straight to their Service.

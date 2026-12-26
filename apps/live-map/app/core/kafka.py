@@ -23,11 +23,14 @@ from collections.abc import Callable
 
 from confluent_kafka import Consumer, KafkaError, KafkaException, Message, Producer, TopicPartition
 from confluent_kafka.admin import AdminClient
+from opentelemetry import trace
 
 from .config import env_int, env_str
 from .metrics import KAFKA_CONSUMED, KAFKA_PROCESSING, KAFKA_PRODUCE_ERRORS, KAFKA_PRODUCED
+from .propagation import continue_trace, current_traceparent
 
 log = logging.getLogger("kafka")
+tracer = trace.get_tracer("kafka")
 
 
 def base_config(service: str) -> dict:
@@ -46,6 +49,14 @@ def decode(msg: Message) -> dict:
     if not isinstance(value, dict):
         raise PoisonMessage("not a JSON object")
     return value
+
+
+def traceparent_of(msg: Message) -> str | None:
+    """The trace this message belongs to, from its headers. None for a message sent without one."""
+    for name, value in msg.headers() or []:
+        if name == "traceparent" and value:
+            return value.decode(errors="replace")
+    return None
 
 
 def readiness_check(service: str, topics: list[str]) -> Callable[[], None]:
@@ -98,7 +109,12 @@ class KafkaProducer:
             if on_delivery:
                 on_delivery(err, msg)
 
-        self._producer.produce(topic, key=key.encode(), value=json.dumps(value).encode(), on_delivery=report)
+        # The trace travels in the message's headers, next to the body. The consumer reads it back and continues it.
+        traceparent = current_traceparent()
+        headers = [("traceparent", traceparent.encode())] if traceparent else None
+        self._producer.produce(
+            topic, key=key.encode(), value=json.dumps(value).encode(), headers=headers, on_delivery=report
+        )
 
     async def send(self, topic: str, key: str, value: dict, timeout: float = 10.0) -> None:
         """Produce, and wait (asynchronously) until the broker acknowledged the message."""
@@ -215,6 +231,19 @@ class ConsumerWorker:
         self.assigned -= {p.partition for p in partitions}
         log.warning("partitions lost", extra={"topic": self.topic, "lost": sorted(p.partition for p in partitions)})
 
+    def _handle(self, msg: Message) -> None:
+        """Run the handler in a span of its own, inside the trace the producer was in."""
+        attributes = {
+            "messaging.system": "kafka",
+            "messaging.destination.name": self.topic,
+            "messaging.consumer.group.name": self._config["group.id"],
+        }
+        with (
+            continue_trace(traceparent_of(msg)),
+            tracer.start_as_current_span(f"process {self.topic}", kind=trace.SpanKind.CONSUMER, attributes=attributes),
+        ):
+            self.handler(decode(msg), msg)
+
     def _run(self) -> None:
         consumer = Consumer(self._config)
         consumer.subscribe([self.topic], on_assign=self._on_assign, on_revoke=self._on_revoke, on_lost=self._on_lost)
@@ -233,7 +262,7 @@ class ConsumerWorker:
                 started = time.perf_counter()
                 where = {"topic": msg.topic(), "partition": msg.partition(), "offset": msg.offset()}
                 try:
-                    self.handler(decode(msg), msg)
+                    self._handle(msg)
                     KAFKA_CONSUMED.labels(self.topic, "ok").inc()
                 except PoisonMessage as exc:
                     KAFKA_CONSUMED.labels(self.topic, "dropped").inc()

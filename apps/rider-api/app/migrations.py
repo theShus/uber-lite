@@ -37,4 +37,13 @@ MIGRATIONS = [
         );
         """,
     ),
+    (
+        3,
+        "outbox remembers the trace",
+        """
+        -- The relay publishes the row later, outside the request. It continues the trace from here.
+        -- Nullable, so pods of the previous version can still write rows.
+        ALTER TABLE outbox ADD COLUMN traceparent text;
+        """,
+    ),
 ]

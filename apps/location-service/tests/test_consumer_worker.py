@@ -20,6 +20,9 @@ class FakeMsg:
     def value(self):
         return self._value
 
+    def headers(self):
+        return None  # sent without a trace
+
     def error(self):
         return None
 

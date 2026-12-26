@@ -9,6 +9,7 @@ import uuid
 from prometheus_client import Counter
 
 from .core.kafka import PoisonMessage
+from .core.propagation import continue_trace, current_traceparent
 
 COMPLETED_TOPIC = "trip.completed"
 NOTIFY_TOPIC = "notification.requested"
@@ -39,6 +40,7 @@ class TripService:
                 "driver_id": str(event["driver_id"]),
                 "amount_cents": int(event["price"]["amount_cents"]),
                 "currency": str(event["price"]["currency"]),
+                "traceparent": current_traceparent(),  # complete_batch continues this trace when the drive ends
             }
         except (KeyError, TypeError, ValueError) as exc:
             raise PoisonMessage(f"bad ride.matched event: {exc}") from exc
@@ -78,31 +80,28 @@ class TripService:
                 await asyncio.wait_for(self._stop.wait(), self.poll_s)
 
     async def complete_batch(self) -> int:
+        async def publish_one(t: dict, now: str) -> None:
+            event = {
+                "ride_id": t["ride_id"],
+                "rider_id": t["rider_id"],
+                "driver_id": t["driver_id"],
+                "price": {"amount_cents": t["amount_cents"], "currency": t["currency"]},
+                "completed_at": now,
+            }
+            with continue_trace(t["traceparent"]):  # one batch holds many rides, each with its own trace
+                await self.producer.send(COMPLETED_TOPIC, t["ride_id"], event)
+
         async def publish(trips: list[dict]) -> None:
             now = datetime.datetime.now(datetime.UTC).isoformat()
-            await asyncio.gather(
-                *(
-                    self.producer.send(
-                        COMPLETED_TOPIC,
-                        t["ride_id"],
-                        {
-                            "ride_id": t["ride_id"],
-                            "rider_id": t["rider_id"],
-                            "driver_id": t["driver_id"],
-                            "price": {"amount_cents": t["amount_cents"], "currency": t["currency"]},
-                            "completed_at": now,
-                        },
-                    )
-                    for t in trips
-                )
-            )
+            await asyncio.gather(*(publish_one(t, now) for t in trips))
 
         done = await self.store.complete_due(publish)
         for t in done:
             TRIPS_COMPLETED.inc()
-            log.info("trip completed", extra={"ride_id": t["ride_id"], "amount_cents": t["amount_cents"]})
-            euros = f"{t['amount_cents'] / 100:.2f} {t['currency']}"
-            await self.notify("rider", t["rider_id"], t["ride_id"], f"Trip completed: {euros}")
+            with continue_trace(t["traceparent"]):
+                log.info("trip completed", extra={"ride_id": t["ride_id"], "amount_cents": t["amount_cents"]})
+                euros = f"{t['amount_cents'] / 100:.2f} {t['currency']}"
+                await self.notify("rider", t["rider_id"], t["ride_id"], f"Trip completed: {euros}")
         return len(done)
 
     def stop(self) -> None:

@@ -40,7 +40,7 @@ spec:
       name: letsencrypt-prod-account
     solvers:
       - selector:
-          dnsZones: ["aws.uberlite.xyz"]
+          dnsZones: ["aws.uberlite.xyz"] # 99% of traffic is througth the api.uberlite.xyz (bellow), but pricing-service is asked using pricing.aws.uberlite.xyz, so we need this cert as well.
         dns01:
           route53:
             region: eu-central-1

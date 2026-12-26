@@ -107,7 +107,6 @@ One server, a database and a user per service (database per service): `rides`, `
 | `service.headless` + `PRICING_ADDR=dns:///…` | chart + rider-api | gRPC balancing (16.3) |
 
 ## Left for you on purpose
-- **Trace propagation through Kafka** (topic 19): HTTP, gRPC and database calls are traced when OTel is on, but no trace context travels inside messages, so a trace stops at each producer. Adding it (inject `traceparent` into message headers, extract it in the consumers) is your code change.
 - Dockerfiles, `.dockerignore`, Compose, manifests, the chart, CI, infrastructure, GitOps.
 
 ## Working on the code
@@ -119,6 +118,7 @@ pytest -q
 ruff check . && ruff format --check .
 ```
 - **`app/core/` is the same in every service:** logging, metrics, health, shutdown, Kafka, Postgres, tracing. It's copied, not shared as a package, so each service builds from its own folder alone. Change it in one service, copy it to the others, and check with `diff -r apps/rider-api/app/core apps/<other>/app/core`. A larger organisation would publish it as an internal library instead.
+- **One trace covers the whole ride**, from Kong to the payment. A Kafka message carries it in a `traceparent` header (`app/core/kafka.py`). Where the work waits in Postgres first, the row carries it: `outbox.traceparent` in rider-api, `trips.traceparent` in trip-service.
 - **`app/proto/`** in pricing-service and rider-api: the gRPC contract (pricing-service's README explains how to regenerate it).
 - The tests need no containers: they use fakes and an in-memory Valkey (fakeredis). Some optional tests run against the real thing when you point them at it:
   - `PG_TEST_URL` (rider-api, trip-service, payment-service): migrations and the store SQL against a real Postgres

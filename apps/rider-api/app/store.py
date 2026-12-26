@@ -10,11 +10,19 @@ from psycopg.rows import dict_row
 from psycopg.types.json import Jsonb
 from psycopg_pool import AsyncConnectionPool
 
+from .core.propagation import continue_trace, current_traceparent
+
 log = logging.getLogger("store")
 
 OUTBOX_PENDING = Gauge("outbox_pending_events", "Events written to the outbox but not yet published")
 
 Send = Callable[[str, str, dict], Awaitable[None]]
+
+
+async def _send_in_trace(send: Send, topic: str, key: str, payload: dict, traceparent: str | None) -> None:
+    """Each row goes back into the trace of the request that wrote it, not into the relay's own."""
+    with continue_trace(traceparent):
+        await send(topic, key, payload)
 
 
 class PgRideStore:
@@ -38,7 +46,8 @@ class PgRideStore:
                 ride,
             )
             await conn.execute(
-                "INSERT INTO outbox (topic, key, payload) VALUES (%s, %s, %s)", (topic, ride["id"], Jsonb(event))
+                "INSERT INTO outbox (topic, key, payload, traceparent) VALUES (%s, %s, %s, %s)",
+                (topic, ride["id"], Jsonb(event), current_traceparent()),
             )
 
     async def get(self, ride_id: str) -> dict | None:
@@ -56,12 +65,13 @@ class PgRideStore:
         """
         async with self.pool.connection() as conn, conn.transaction():
             cur = await conn.execute(
-                "SELECT id, topic, key, payload FROM outbox ORDER BY id LIMIT %s FOR UPDATE SKIP LOCKED", (batch,)
+                "SELECT id, topic, key, payload, traceparent FROM outbox ORDER BY id LIMIT %s FOR UPDATE SKIP LOCKED",
+                (batch,),
             )
             rows = await cur.fetchall()
             if not rows:
                 return 0
-            await asyncio.gather(*(send(topic, key, payload) for _, topic, key, payload in rows))
+            await asyncio.gather(*(_send_in_trace(send, *row[1:]) for row in rows))
             await conn.execute("DELETE FROM outbox WHERE id = ANY(%s)", ([row[0] for row in rows],))
             return len(rows)
 

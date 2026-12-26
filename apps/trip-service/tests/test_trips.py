@@ -8,6 +8,7 @@ import httpx
 import pytest
 
 from app.core.kafka import PoisonMessage
+from app.core.propagation import continue_trace, current_traceparent
 from app.main import create_app
 from app.trips import COMPLETED_TOPIC, NOTIFY_TOPIC, TripService
 
@@ -204,3 +205,20 @@ async def test_readiness_covers_postgres(http, fakes):
     store.down = True
     ready = await http.get("/readyz")
     assert ready.status_code == 503 and ready.json()["checks"]["postgres"].startswith("failed")
+
+
+async def test_a_trip_completes_in_the_trace_that_started_it(trips, fakes):
+    _, producer = fakes
+    parent = "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01"
+    seen = {}
+    send = producer.send
+
+    async def spy(topic, key, value, timeout=10.0):
+        seen[topic] = current_traceparent()
+        await send(topic, key, value, timeout)
+
+    producer.send = spy
+    with continue_trace(parent):
+        await trips.on_ride_matched(matched())
+    await trips.complete_batch()  # outside the trace, like the scheduler
+    assert seen == {"trip.completed": parent, "notification.requested": parent}

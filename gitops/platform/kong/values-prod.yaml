@@ -12,6 +12,17 @@ gateway:
   podDisruptionBudget:          # a node drain never takes both proxies at once
     enabled: true
     maxUnavailable: 1
+  # One proxy per zone before any zone gets a second one: losing a zone or a node never takes all of Kong.
+  # DoNotSchedule = a rule, not a wish. With ScheduleAnyway both could land on one node (it happened to rider-api).
+  topologySpreadConstraints:
+    - maxSkew: 1
+      topologyKey: topology.kubernetes.io/zone
+      whenUnsatisfiable: DoNotSchedule
+      labelSelector:
+        matchLabels:            # must match the proxy pods' own labels, or the rule counts nothing
+          app.kubernetes.io/name: gateway
+          app.kubernetes.io/instance: kong
+      matchLabelKeys: [pod-template-hash]   # count only this version's pods, so a rolling update isn't blocked by old ones
   resources:                    # the HPA computes % of the CPU *request*: no request, no HPA
     requests: {cpu: 200m, memory: 256Mi}
     limits: {memory: 512Mi}

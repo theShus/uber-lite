@@ -1,0 +1,51 @@
+# The cluster runs only images that our own pipeline signed. Everything else in uber-lite is refused, before a pod exists.
+#   CI:      build -> push -> scan -> sign, and it signs only when the scan is clean (.github/workflows/build-image.yaml)
+#   here:    no signature from that workflow = no pod. So a pushed image that failed the scan can never run.
+# No key anywhere: GitHub vouches for the workflow, Sigstore writes its name into a short certificate, and we check that name.
+#
+# If this ever blocks good pods, change validationActions to [Audit]: it then only reports (kubectl -n uber-lite get policyreports).
+apiVersion: policies.kyverno.io/v1
+kind: ImageValidatingPolicy
+metadata:
+  name: signed-images
+  labels:
+    app.kubernetes.io/part-of: uber-lite
+spec:
+  validationActions: [Deny]         # refuse. [Audit] = let it in and only report it
+  failurePolicy: Fail               # Kyverno can't answer: refuse too, or switching Kyverno off would be the way around it
+  webhookConfiguration:
+    timeoutSeconds: 30              # it asks ECR and Sigstore, over the internet. The maximum
+  matchConstraints:
+    namespaceSelector:              # only our services: a mistake here must not stop Kong or Argo CD
+      matchLabels: {kubernetes.io/metadata.name: uber-lite}
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: [v1]
+        operations: [CREATE]
+        resources: [pods]
+  autogen:
+    podControllers:
+      controllers: [deployments, jobs]   # check these too: Argo CD's sync then shows the reason, not a Deployment with 0 pods
+  matchImageReferences:
+    - glob: "*"                     # every image, from any registry: docker.io/whatever isn't signed by us either
+  credentials:
+    providers: [amazon]             # ECR, through Kyverno's Pod Identity role
+  validationConfigurations:
+    mutateDigest: false             # don't change the pod: our images already carry their digest
+    verifyDigest: true              # a tag alone is refused: only a digest says exactly which image was checked
+    required: true
+  attestors:
+    - name: build
+      cosign:
+        keyless:
+          identities:
+            - issuer: https://token.actions.githubusercontent.com
+              # The signer is the reusable workflow, so its name is in the certificate, not main.yaml's. Only from main.
+              # Exact `subject`, never subjectExpression: Kyverno 1.20.0 ignores the expression (kyverno issue 18759).
+              subject: https://github.com/theShus/uber-lite/.github/workflows/build-image.yaml@refs/heads/main
+        ctlog:
+          url: https://rekor.sigstore.dev   # Sigstore's public log: proves we signed while the certificate was valid
+  validations:
+    - expression: >-
+        (images.containers + images.initContainers).map(image, verifyImageSignatures(image, [attestors.build])).all(count, count > 0)
+      message: "refused: this image has no signature from uber-lite's build workflow on main"

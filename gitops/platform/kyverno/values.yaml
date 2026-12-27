@@ -1,0 +1,26 @@
+# kyverno chart 3.9.2 (Kyverno v1.19.2)
+admissionController:        # answers the API server: may this pod start?
+  replicas: 3               # one per zone. Our policy says Fail, so without Kyverno no service pod can start
+  podDisruptionBudget: {enabled: true, minAvailable: 2}
+  topologySpreadConstraints:
+    - maxSkew: 1
+      topologyKey: topology.kubernetes.io/zone
+      whenUnsatisfiable: ScheduleAnyway
+      labelSelector:
+        matchLabels: {app.kubernetes.io/component: admission-controller}
+  container:
+    resources:
+      requests: {cpu: 50m, memory: 128Mi}
+      limits: {memory: 384Mi}
+reportsController:          # checks what already runs, and writes the PolicyReports
+  replicas: 1
+  resources:
+    requests: {cpu: 20m, memory: 64Mi}
+    limits: {memory: 256Mi}
+backgroundController:       # only for policies that create or change objects: we have none
+  enabled: false
+cleanupController:          # only for cleanup policies: none either
+  enabled: false
+crds:
+  migration: {enabled: false}      # moves old objects after an upgrade. Our cluster is new every time
+policyReportsCleanup: {enabled: false}

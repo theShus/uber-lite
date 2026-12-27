@@ -1,4 +1,9 @@
-# One service's image: build, scan with Trivy and, only from main, push and sign. Called by pr.yaml and main.yaml.
+# One service's image. Called by pr.yaml and main.yaml.
+#   pull request:  build (amd64) -> scan. Nothing leaves the runner. A bad change is stopped before the merge.
+#   main:          build (amd64 + arm64) -> push without a tag -> scan both -> sign -> tag -> hand the version to the deploy job.
+# A failed step stops everything after it. So a tag and a signature in ECR both mean: this exact image passed the scan.
+# An image that failed stays in ECR without either. Nothing deploys it, the cluster refuses it (gitops/platform/kyverno),
+# and ECR deletes it after 30 days.
 name: build-image
 
 on:
@@ -27,12 +32,17 @@ jobs:
     outputs:
       digest: ${{ steps.push.outputs.digest }}
     steps:
+      # get the code
       - uses: actions/checkout@v7.0.1
+      # lets this amd64 runner build arm64 images
       - uses: docker/setup-qemu-action@v4.4.0 # (emulacija arm64)
+      # Docker's builder: several platforms, cache, SBOM
       - uses: docker/setup-buildx-action@v4.4.1
 
-      # --- UVEK (PR i main): build za scan, pa Trivy gate ---
-      - name: build for the scan (amd64, loaded locally)
+      # --- pull request: build and scan on the runner ---
+      # build it, and keep it only on this runner
+      - if: ${{ !inputs.push }}
+        name: build for the scan (amd64, loaded locally)
         uses: docker/build-push-action@v7.4.0
         with:
           context: apps/${{ inputs.service }}
@@ -41,7 +51,9 @@ jobs:
           cache-from: type=gha,scope=${{ inputs.service }}
           cache-to: type=gha,scope=${{ inputs.service }},mode=max
 
-      - name: scan (fail on fixable CRITICAL)
+      # look for known holes: a critical one that has a fix turns the pull request red
+      - if: ${{ !inputs.push }}
+        name: scan (fail on fixable CRITICAL)
         uses: aquasecurity/trivy-action@v0.36.0
         with:
           image-ref: ${{ inputs.service }}:scan
@@ -50,7 +62,8 @@ jobs:
           exit-code: "1"
           version: v0.76.0
 
-      # --- SAMO kad je push: true (main) ---
+      # --- main (push: true) ---
+      # get into AWS with GitHub's token, no stored key
       - if: inputs.push
         name: AWS credentials (OIDC → uber-lite-ci-push)
         uses: aws-actions/configure-aws-credentials@v6.3.0 # <-- this line gets OIDC tmp token to our runner, sets sub and aud
@@ -61,13 +74,15 @@ jobs:
           role-session-name: gha-build-${{ inputs.service }}-${{ github.run_id }}  # vidi se u CloudTrail-u
           mask-aws-account-id: true
 
+      # log Docker in to our registry
       - if: inputs.push
         name: docker login to ECR (ecr:GetAuthorizationToken)
         uses: aws-actions/amazon-ecr-login@v2.1.7
 
+      # only prepares the tag names, tags nothing yet
       - if: inputs.push
         id: meta
-        name: tags (v1.0.<run> and sha-<commit>) and OCI labels
+        name: prepare the tags (v1.0.<run> and sha-<commit>) and OCI labels
         uses: docker/metadata-action@v6.2.0
         with:
           images: ${{ vars.ECR_REGISTRY }}/uber-lite/${{ inputs.service }}
@@ -77,45 +92,89 @@ jobs:
           labels: |
             org.opencontainers.image.title=${{ inputs.service }}
 
+      # build both platforms and push them.
+      # push-by-digest = in ECR, but with no tag yet. Tags can't be reused (IMMUTABLE), so a run that failed at the scan
+      # can simply be started again: it didn't use its tag up.
       - if: inputs.push
         id: push
-        name: build and push (amd64 + arm64) with SBOM and provenance
+        name: build and push (amd64 + arm64) with SBOM and provenance, no tag yet
         uses: docker/build-push-action@v7.4.0
         with:
           context: apps/${{ inputs.service }}
           platforms: linux/amd64,linux/arm64
-          push: true
-          tags: ${{ steps.meta.outputs.tags }} # this is the iamge name, it is combines with the images.name and images.tag
+          outputs: type=image,name=${{ vars.ECR_REGISTRY }}/uber-lite/${{ inputs.service }},push-by-digest=true,name-canonical=true,push=true
           labels: ${{ steps.meta.outputs.labels }}
           sbom: true
           provenance: mode=max
           cache-from: type=gha,scope=${{ inputs.service }}
           cache-to: type=gha,scope=${{ inputs.service }},mode=max
 
+      # scan what we just pushed, straight from ECR: exactly what a node would pull.
+      # Trivy looks at one platform at a time, so there are two scans
+      - if: inputs.push
+        name: scan amd64 (fail on fixable CRITICAL)
+        uses: aquasecurity/trivy-action@v0.36.0
+        env: {TRIVY_PLATFORM: linux/amd64, TRIVY_IMAGE_SRC: remote}
+        with:
+          image-ref: ${{ vars.ECR_REGISTRY }}/uber-lite/${{ inputs.service }}@${{ steps.push.outputs.digest }}
+          severity: CRITICAL
+          ignore-unfixed: true
+          exit-code: "1"
+          version: v0.76.0
+
+      # the same scan for arm64
+      - if: inputs.push
+        name: scan arm64 (our Graviton nodes run this one)
+        uses: aquasecurity/trivy-action@v0.36.0
+        env: {TRIVY_PLATFORM: linux/arm64, TRIVY_IMAGE_SRC: remote}
+        with:
+          image-ref: ${{ vars.ECR_REGISTRY }}/uber-lite/${{ inputs.service }}@${{ steps.push.outputs.digest }}
+          severity: CRITICAL
+          ignore-unfixed: true
+          exit-code: "1"
+          version: v0.76.0
+          skip-setup-trivy: true  # the step above installed it
+
+      # install cosign, the signing tool. It signs nothing yet
       - if: inputs.push # same as our install-k8s-tools.sh script
         uses: sigstore/cosign-installer@v4.1.3
         with:
           cosign-release: v3.1.3
 
+      # sign the image. We get here only if both scans were clean. The cluster checks this signature before it starts a pod.
       - if: inputs.push
         name: sign (keyless; the certificate names this workflow)
         env:
           IMAGE: ${{ vars.ECR_REGISTRY }}/uber-lite/${{ inputs.service }}
           DIGEST: ${{ steps.push.outputs.digest }}
+        run: cosign sign --yes "$IMAGE@$DIGEST"
+
+      # give the signed image its tags, and write service + tag + digest into a small file
+      - if: inputs.push
+        name: tag it, and write the version down for the deploy job
+        env:
+          IMAGE: ${{ vars.ECR_REGISTRY }}/uber-lite/${{ inputs.service }}
+          DIGEST: ${{ steps.push.outputs.digest }}
+          TAGS: ${{ steps.meta.outputs.tags }}  # full names, one per line
           VERSION: ${{ steps.meta.outputs.version }}
           SERVICE: ${{ inputs.service }}
         run: |
-          cosign sign --yes "$IMAGE@$DIGEST"
+          args=()
+          while read -r tag; do args+=(--tag "$tag"); done <<<"$TAGS"
+          docker buildx imagetools create "${args[@]}" "$IMAGE@$DIGEST"  # no new image: the tags point at the same digest
+          tagged=$(docker buildx imagetools inspect "$IMAGE:$VERSION" --format '{{json .Manifest}}' | jq -r .digest)
+          if [ "$tagged" != "$DIGEST" ]; then echo "::error::the tag points at $tagged, we signed $DIGEST"; exit 1; fi
           {
             echo "### $SERVICE"
             echo "- tag: \`$VERSION\`"
-            echo "- digest: \`$DIGEST\` (amd64 + arm64, SBOM, provenance, signed)"
+            echo "- digest: \`$DIGEST\` (amd64 + arm64, both scanned, SBOM, provenance, signed)"
           } >> "$GITHUB_STEP_SUMMARY"
           # for main.yaml's deploy job. A file, not a job output: all copies of a matrix job write the same outputs,
           # and the last one to finish would overwrite the others.
           jq -n --arg service "$SERVICE" --arg tag "$VERSION" --arg digest "$DIGEST" \
             '{service: $service, tag: $tag, digest: $digest}' > "image-$SERVICE.json"
 
+      # upload that file: the deploy job in main.yaml runs on another machine and downloads it
       - if: inputs.push
         name: hand the version over to the deploy job
         uses: actions/upload-artifact@v7.0.2

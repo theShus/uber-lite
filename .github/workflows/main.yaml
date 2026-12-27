@@ -1,4 +1,4 @@
-# Runs after a merge to main: builds the changed services, pushes them to ECR and signs them.
+# Runs after a merge to main: builds the changed services, pushes them to ECR, scans, signs and tags them, then deploys.
 name: main
 
 on:
@@ -13,9 +13,11 @@ concurrency:
   cancel-in-progress: false  # release se nikad ne prekida usred push-a i potpisa, novi čeka u redu
 
 jobs:
+  # which services changed?
   changes:
     uses: ./.github/workflows/changes.yaml
 
+  # one build job per changed service, all at the same time
   build:
     needs: changes
     if: needs.changes.outputs.services != '[]'
@@ -34,10 +36,11 @@ jobs:
 
   deploy:  # writes the new versions into Git; Argo CD does the rest
     needs: [changes, build]
-    # also when one build failed: the services that did build are deployed, and the last step marks the run red
+    # also when one build or scan failed: the services that passed are deployed, and the last step marks the run red
     if: ${{ !cancelled() && needs.build.result != 'skipped' }}
     runs-on: ubuntu-24.04
     steps:
+      # log in as the bot: a short token that may push to main
       - name: the bot's token (GitHub App uber-lite-deployer, may write this repository's contents)
         id: bot
         uses: actions/create-github-app-token@v3.5.0
@@ -46,18 +49,27 @@ jobs:
           private-key: ${{ secrets.DEPLOYER_PRIVATE_KEY }}
           permission-contents: write
 
+      # get the newest main
       - uses: actions/checkout@v7.0.1
         with:
           ref: main  # the newest main, not the commit this run started from
           fetch-depth: 0  # a rebase needs the history
           token: ${{ steps.bot.outputs.token }}  # the push at the end happens as the bot
 
+      # download what the build jobs wrote down.
+      # Each build job ran on its own machine and left one small file there (last steps of build-image.yaml).
+      # This downloads them all into one folder. After building rider-api and driver-api it looks like this:
+      #   image-rider-api.json    {"service": "rider-api",  "tag": "v1.0.48", "digest": "sha256:0bb4..."}
+      #   image-driver-api.json   {"service": "driver-api", "tag": "v1.0.48", "digest": "sha256:7c1e..."}
+      # The next step (deploy-images.sh) goes over these files, writes each tag and digest into that service's
+      # values-<env>.yaml, and commits them all at once.
       - uses: actions/download-artifact@v8.0.2
         with:
           pattern: image-*
           path: ${{ runner.temp }}/built
           merge-multiple: true  # all files in one folder
 
+      # put the new versions into values-<env>.yaml and push them as one commit. Argo CD sees it and deploys
       - name: write tag and digest, commit, push
         env:
           BOT: ${{ steps.bot.outputs.app-slug }}[bot]
@@ -68,8 +80,9 @@ jobs:
           mkdir -p "$RUNNER_TEMP/built"
           bash tools/ci/deploy-images.sh "$RUNNER_TEMP/built" "$DEPLOY_ENV"
 
+      # turn the run red if any service failed, so we notice
       - name: fail if a build failed
         if: needs.build.result != 'success'
         run: |
-          echo "::error::at least one image did not build; the others were deployed"
+          echo "::error::at least one image did not build, or did not pass the scan; the others were deployed"
           exit 1

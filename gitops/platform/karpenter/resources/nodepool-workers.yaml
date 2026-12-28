@@ -44,8 +44,13 @@ spec:
           minValues: 5    #m7g                # at least five families in every launch: Spot diversification (22.3)
       expireAfter: 168h                       # a week; nodes here rarely outlive a session
       terminationGracePeriod: 10m             # an upper bound on any drain
+  # Two ceilings, Karpenter stops at the first one it hits. The pods that don't fit stay Pending, so we notice.
+  # Each covers the other's blind spot:
+  #   only nodes: 10   it could still make 10 huge nodes with 64 CPUs each: few nodes, a giant bill
+  #   only cpu: 20     it could still make 20 tiny nodes: every node runs its own DaemonSets and takes IPs from the subnet
   limits:
     cpu: "16"                                 # the pool's ceiling: THIS IS THE MAX NUM OF CPUS KARPENTER CAN MAKE, so roughly 5ish nodes
+    nodes: "8"                                # 16 CPUs in the smallest size we allow (2 CPUs) = 8 nodes
   disruption:
     consolidationPolicy: WhenEmptyOrUnderutilized
     consolidateAfter: 1m                      # short, to see it in a session; production often uses 5-30m

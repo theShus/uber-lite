@@ -1,4 +1,5 @@
 # templates/grpcroute.yaml, rendered for PRICING-SERVICE (prod). Documentation only, see README.md.
+# An example: no service uses a GRPCRoute now (see the note in gitops/microservices/pricing-service/values.yaml).
 # rider-api renders nothing here (route.kind is HTTPRoute). pricing-service sets route.kind: GRPCRoute,
 # and the chart fails the render if ports.grpc is 0 (a GRPCRoute needs a gRPC port to point at).
 # Kong matches gRPC by host (and optionally service/method), not by URL path.

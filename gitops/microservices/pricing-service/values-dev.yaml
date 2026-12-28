@@ -4,9 +4,10 @@ image:
 autoscaling:
   minReplicas: 1
 
-route:
-  hostnames:
-    internal: ["pricing.dev.uberlite.xyz"]
+# part of the GRPCRoute example in values.yaml, off:
+# route:
+#   hostnames:
+#     internal: ["pricing.dev.uberlite.xyz"]
 
 vpa:
   enabled: true                  # recommendations only (updateMode Off): VPA's recommender runs on dev (21.7)

@@ -14,22 +14,25 @@ resources:
   limits: {memory: 96Mi}
 
 service:
-  annotations:
-    konghq.com/protocol: grpc
-  headless: true
+  headless: true          # DNS returns every pod's IP, and rider-api takes turns between them, call by call
 
 networkPolicy:
   allowFrom:
     - {podName: rider-api, port: grpc}
-    - {namespace: kong, port: grpc}
   allowTo:
     - {namespace: data, podName: valkey, port: 6379}
 
-route:
-  enabled: true
-  kind: GRPCRoute
-  gateway:
-    sectionName: https
+# EXAMPLE, switched off: this is how a GRPCRoute would look. Nobody uses it: rider-api calls pricing straight through the
+# headless Service, inside the cluster. It would be for a caller in the VPC but outside the cluster: NLB -> Kong -> pricing.
+# To switch it on: uncomment this, and the hostname in values-prod.yaml, then `make render`.
+#
+# route:
+#   enabled: true
+#   kind: GRPCRoute
+#   gateway:
+#     sectionName: https                # Kong's internal door
+# under service:                        annotations: {konghq.com/protocol: grpc}     Kong talks gRPC to the pods
+# under networkPolicy.allowFrom:        - {namespace: kong, port: grpc}              Kong may call pricing
 
 team: rides
 

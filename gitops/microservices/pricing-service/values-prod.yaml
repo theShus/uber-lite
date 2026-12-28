@@ -1,6 +1,7 @@
-route:
-  hostnames:
-    internal: ["pricing.aws.uberlite.xyz"]   # no public name: only callers inside the VPC
+# part of the GRPCRoute example in values.yaml, off:
+# route:
+#   hostnames:
+#     internal: ["pricing.aws.uberlite.xyz"]   # no public name: only callers inside the VPC
 image:
   tag: v1.0.45
   digest: sha256:046d487c2345513e410321cb797f936416a45f187673165b6f29a316ee9ec28e

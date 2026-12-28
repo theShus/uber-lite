@@ -37,14 +37,6 @@ spec:
       ports:
         - port: grpc
           protocol: TCP
-    - from:
-        -
-          namespaceSelector:
-            matchLabels:
-              kubernetes.io/metadata.name: kong
-      ports:
-        - port: grpc
-          protocol: TCP
   egress:
     - to:                                       # the OpenTelemetry Collector, receiving spans (19.8)
         -

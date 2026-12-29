@@ -1,7 +1,7 @@
 # Runtime dependencies, pinned (Dependabot proposes upgrades, topic 13).
-httpx==0.28.1
-opentelemetry-api==1.45.2
+httpx==0.29.0
+opentelemetry-api==1.46.2
 # control.py only: the HTTP server for the slider, and its metrics
-fastapi==0.162.4
-uvicorn[standard]==0.54.0
-prometheus-client==0.26.0
+fastapi==0.168.4
+uvicorn[standard]==0.58.0
+prometheus-client==0.27.0
